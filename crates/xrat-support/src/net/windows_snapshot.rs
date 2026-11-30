@@ -57,7 +57,11 @@ fn routes() -> io::Result<Vec<NetworkRoute>> {
         }
     }
     let table = Table(raw);
-    let count = unsafe { (*table.0).NumEntries } as usize;
+    // Windows returns an allocation with a count header followed by the rows.
+    let count = unsafe { table.0.cast::<u32>().read() } as usize;
+    if count == 0 {
+        return Ok(Vec::new());
+    }
     if count > 65536 {
         return Err(io::Error::other(
             "Windows route table exceeds 65536 entries",
@@ -65,7 +69,11 @@ fn routes() -> io::Result<Vec<NetworkRoute>> {
     }
     let rows = unsafe {
         std::slice::from_raw_parts(
-            std::ptr::addr_of!((*table.0).Table).cast::<MIB_IPFORWARD_ROW2>(),
+            table
+                .0
+                .cast::<u8>()
+                .add(std::mem::offset_of!(MIB_IPFORWARD_TABLE2, Table))
+                .cast::<MIB_IPFORWARD_ROW2>(),
             count,
         )
     };

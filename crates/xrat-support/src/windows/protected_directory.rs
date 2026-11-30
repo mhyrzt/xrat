@@ -7,8 +7,9 @@ use std::ptr;
 use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
 use windows_sys::Win32::Security::Authorization::{GetSecurityInfo, SE_FILE_OBJECT};
 use windows_sys::Win32::Security::{
-    DACL_SECURITY_INFORMATION, EqualSid, GetSecurityDescriptorControl, GetSecurityDescriptorDacl,
-    GetSecurityDescriptorOwner, OWNER_SECURITY_INFORMATION, SE_DACL_PROTECTED,
+    ACL, ACL_SIZE_INFORMATION, AclSizeInformation, DACL_SECURITY_INFORMATION, EqualSid,
+    GetAclInformation, GetSecurityDescriptorControl, GetSecurityDescriptorDacl,
+    GetSecurityDescriptorOwner, IsValidAcl, OWNER_SECURITY_INFORMATION, SE_DACL_PROTECTED,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, CREATE_NEW, CreateDirectoryW, CreateFileW,
@@ -304,31 +305,50 @@ fn verify_children(path: &Path, reader: Option<&str>) -> io::Result<()> {
         {
             return Err(io::Error::last_os_error());
         }
-        if present == 0
-            || acl.is_null()
-            || !matches!(unsafe { (*acl).AceCount }, 2 | 3)
-            || (reader.is_none() && unsafe { (*acl).AceCount } != 2)
-        {
+        if present == 0 {
+            return Err(denied());
+        }
+        let size = acl_size(acl)?;
+        if !matches!(size.AceCount, 2 | 3) || (reader.is_none() && size.AceCount != 2) {
             return Err(denied());
         }
         let mut trustees = Vec::new();
-        for index in 0..unsafe { (*acl).AceCount } {
+        for index in 0..size.AceCount {
             let mut ace = ptr::null_mut();
-            if unsafe { GetAce(acl, u32::from(index), &mut ace) } == 0 {
+            if unsafe { GetAce(acl, index, &mut ace) } == 0 {
                 return Err(io::Error::last_os_error());
             }
-            let ace = ace.cast::<ACCESS_ALLOWED_ACE>();
-            if unsafe { (*ace).Header.AceType } != 0
-                || unsafe { (*ace).Header.AceFlags } & !0x13 != 0
+            use windows_sys::Win32::Security::ACE_HEADER;
+            let remaining = ace
+                .addr()
+                .checked_sub(acl.addr())
+                .and_then(|offset| (size.AclBytesInUse as usize).checked_sub(offset))
+                .ok_or_else(denied)?;
+            if ace.is_null() || remaining < size_of::<ACE_HEADER>() {
+                return Err(denied());
+            }
+            let header = unsafe { ace.cast::<ACE_HEADER>().read_unaligned() };
+            let sid_offset = std::mem::offset_of!(ACCESS_ALLOWED_ACE, SidStart);
+            let ace_size = usize::from(header.AceSize);
+            if header.AceType != 0
+                || header.AceFlags & !0x13 != 0
+                || ace_size > remaining
+                || ace_size < sid_offset + 8
             {
                 return Err(denied());
             }
-            let sid = super::sid_string(unsafe { ptr::addr_of_mut!((*ace).SidStart).cast() })?;
+            let sid_ptr = unsafe { ace.cast::<u8>().add(sid_offset) };
+            let sub_authorities = unsafe { sid_ptr.add(1).read() };
+            if 8 + usize::from(sub_authorities) * 4 > ace_size - sid_offset {
+                return Err(denied());
+            }
+            let mask = unsafe { ace.cast::<ACCESS_ALLOWED_ACE>().read_unaligned() }.Mask;
+            let sid = super::sid_string(sid_ptr.cast())?;
             let admin = matches!(sid.as_str(), "S-1-5-18" | "S-1-5-32-544");
-            if (admin && unsafe { (*ace).Mask } != FILE_ALL_ACCESS)
+            if (admin && mask != FILE_ALL_ACCESS)
                 || (!admin
                     && (reader != Some(sid.as_str())
-                        || unsafe { (*ace).Mask } != (FILE_GENERIC_READ | FILE_GENERIC_EXECUTE)))
+                        || mask != (FILE_GENERIC_READ | FILE_GENERIC_EXECUTE)))
             {
                 return Err(denied());
             }
@@ -354,6 +374,25 @@ fn verify_children(path: &Path, reader: Option<&str>) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+fn acl_size(acl: *const ACL) -> io::Result<ACL_SIZE_INFORMATION> {
+    if acl.is_null() || unsafe { IsValidAcl(acl) } == 0 {
+        return Err(denied());
+    }
+    let mut size = ACL_SIZE_INFORMATION::default();
+    if unsafe {
+        GetAclInformation(
+            acl,
+            ptr::from_mut(&mut size).cast(),
+            size_of::<ACL_SIZE_INFORMATION>() as u32,
+            AclSizeInformation,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(size)
 }
 
 fn denied() -> io::Error {
@@ -395,12 +434,20 @@ fn verify_descriptor_with_reader(
     };
     let (actual_owner, actual_acl) = parts(actual)?;
     let (expected_owner, expected_acl) = parts(&expected)?;
-    let acl_bytes = |acl: *const windows_sys::Win32::Security::ACL| unsafe {
-        std::slice::from_raw_parts(acl.cast::<u8>(), (*acl).AclSize as usize)
+    let acl_length = |acl| {
+        let size = acl_size(acl)?;
+        size.AclBytesInUse
+            .checked_add(size.AclBytesFree)
+            .map(|length| length as usize)
+            .ok_or_else(denied)
     };
-    if unsafe { EqualSid(actual_owner, expected_owner) } == 0
-        || acl_bytes(actual_acl) != acl_bytes(expected_acl)
-    {
+    let actual_length = acl_length(actual_acl)?;
+    let expected_length = acl_length(expected_acl)?;
+    let actual_bytes =
+        unsafe { std::slice::from_raw_parts(actual_acl.cast::<u8>(), actual_length) };
+    let expected_bytes =
+        unsafe { std::slice::from_raw_parts(expected_acl.cast::<u8>(), expected_length) };
+    if unsafe { EqualSid(actual_owner, expected_owner) } == 0 || actual_bytes != expected_bytes {
         return Err(denied());
     }
     Ok(())
