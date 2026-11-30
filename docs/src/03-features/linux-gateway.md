@@ -81,7 +81,10 @@ addresses are private.
 UDP and TCP traffic to an off-LAN IPv4 DNS resolver follows the proxy route.
 Choose an IPv4 resolver reachable through the selected proxy. Verify both
 transports from the client. The XRAT DNS listener serves the gateway host over loopback. The runtime resolves the proxy endpoint using the host's
-bootstrap path.
+bootstrap path. If the proxy or resolver is unavailable, off-LAN queries can
+fail or time out. The gateway does not fall back to a direct upstream resolver
+for those forwarded packets. Check the DNS and IPv6 boundary entries in
+`xrat gateway status` before relying on the client setup.
 
 A resolver on the client's own LAN can receive queries directly. A configured
 local-subnet exception can also send queries to that subnet without the proxy.

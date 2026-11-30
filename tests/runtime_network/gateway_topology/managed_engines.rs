@@ -143,6 +143,12 @@ lan_subnet = "192.0.2.0/24"
         for (event, port) in [("proxy", 8080), ("proxy-udp", 8081)] {
             assert!(receipts[start..].contains(&serde_json::json!([event, CAPTURE_ECHO, port])));
         }
+        for name in ["gateway-udp.test", "gateway-tcp.test"] {
+            assert!(
+                receipts[start..].contains(&serde_json::json!(["dns", name, 1])),
+                "{engine} did not deliver {name} to the controlled resolver"
+            );
+        }
         for event in &receipts[start..] {
             if matches!(event[0].as_str(), Some("origin-tcp" | "origin-udp")) {
                 assert_ne!(event[1], "192.0.2.10", "client bypassed the proxy");

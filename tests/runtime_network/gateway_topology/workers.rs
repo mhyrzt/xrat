@@ -59,4 +59,10 @@ pub fn closed_client_worker() {
             io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::ConnectionRefused
         ));
     }
+    for (name, tcp) in [("closed-udp.test", false), ("closed-tcp.test", true)] {
+        assert!(
+            fixtures::lookup(name, tcp, 1, CAPTURE_ECHO, 53).is_err(),
+            "client reached the off-LAN resolver while the gateway should be closed"
+        );
+    }
 }

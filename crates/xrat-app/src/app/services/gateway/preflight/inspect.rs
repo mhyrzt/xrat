@@ -114,6 +114,7 @@ pub async fn inspect(
         checks.push(conflicts::inspect_firewall());
         checks.push(kernel::inspect_tun(tun_name, runtime_dir));
         checks.push(kernel::inspect_sysctls(settings.interface.value.as_deref()));
+        checks.push(boundary::inspect_dns_boundary());
         checks.push(boundary::inspect_ipv6_boundary(
             settings.interface.value.as_deref(),
         ));

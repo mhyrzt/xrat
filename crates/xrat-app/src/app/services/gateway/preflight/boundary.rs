@@ -21,3 +21,11 @@ pub(super) fn inspect_ipv6_boundary(interface: Option<&str>) -> Check {
         ),
     )
 }
+
+pub(super) fn inspect_dns_boundary() -> Check {
+    check(
+        "dns_boundary",
+        "incomplete",
+        "Use an off-LAN IPv4 resolver reachable through the proxy. Client DNS on the LAN or an exempt subnet can bypass the proxy. XRAT's loopback DNS listener serves only the gateway host.",
+    )
+}

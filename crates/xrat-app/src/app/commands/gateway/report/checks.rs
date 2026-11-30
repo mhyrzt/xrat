@@ -22,6 +22,7 @@ pub(super) fn append(lines: &mut Vec<String>, report: &Report, color: bool, glyp
             "rule_marks" => "Policy marks",
             "tun_collision" => "TUN ownership",
             "network_sysctls" => "IPv4 settings",
+            "dns_boundary" => "DNS boundary",
             "ipv6_boundary" => "IPv6 boundary",
             "recovery" => "Recovery",
             "interfaces" => "Interfaces",
