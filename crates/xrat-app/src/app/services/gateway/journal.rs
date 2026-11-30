@@ -65,7 +65,9 @@ fn write_record(
         temporary.persist_noclobber(path)
     }
     .map_err(|error| error.error)?;
-    std::fs::File::open(directory)?.sync_all()
+    #[cfg(target_os = "linux")]
+    std::fs::File::open(directory)?.sync_all()?;
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]
