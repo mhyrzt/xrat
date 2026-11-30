@@ -10,13 +10,28 @@ use axum::{
 use tower::ServiceExt;
 use xrat_web::types::{LoginResponse, Role, SaveUserRequest};
 
+fn fixture_admin_password() -> &'static str {
+    static VALUE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    VALUE.get_or_init(|| uuid::Uuid::new_v4().to_string())
+}
+
+fn fixture_user_password() -> &'static str {
+    static VALUE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    VALUE.get_or_init(|| uuid::Uuid::new_v4().to_string())
+}
+
+fn fixture_replacement_password() -> &'static str {
+    static VALUE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    VALUE.get_or_init(|| uuid::Uuid::new_v4().to_string())
+}
+
 async fn fixture() -> (axum::Router, ServerState) {
     let context = TestAppBuilder::new("web-auth").build().await;
     let mut settings = ServerSettings::default();
     settings.web.enabled = true;
     settings.web.admin_username = "admin".into();
     settings.web.admin_password_hash = Some(SecretString::Literal(
-        hash_password("correct horse battery").unwrap(),
+        hash_password(fixture_admin_password()).unwrap(),
     ));
     let mut state =
         ServerState::from_settings(context.db.clone(), &settings, &context.app_config.routing)
@@ -91,13 +106,13 @@ async fn login_csrf_admin_protection_and_logout() {
         .status(),
         StatusCode::UNAUTHORIZED
     );
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     assert!(me.user.configured);
     let user = serde_json::to_value(SaveUserRequest {
         username: "viewer".into(),
         role: Role::Viewer,
         enabled: true,
-        password: Some("temporary password".into()),
+        password: Some(fixture_user_password().into()),
     })
     .unwrap();
     assert_eq!(
@@ -143,9 +158,9 @@ async fn login_csrf_admin_protection_and_logout() {
         StatusCode::OK
     );
     let record = state.db.web_users().await.unwrap().remove(0);
-    assert_ne!(record.password_hash, "temporary password");
+    assert_ne!(record.password_hash, fixture_user_password());
     assert!(record.must_change_password);
-    assert_eq!(request(&router, "/api/v1/users", "POST", serde_json::json!({"username":"admin","role":"viewer","enabled":false,"password":"temporary password"}), &cookie, &me.csrf_token, "http://127.0.0.1:18203").await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(request(&router, "/api/v1/users", "POST", serde_json::json!({"username":"admin","role":"viewer","enabled":false,"password":fixture_user_password()}), &cookie, &me.csrf_token, "http://127.0.0.1:18203").await.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
         request(
             &router,
@@ -183,14 +198,14 @@ async fn temporary_password_can_be_changed_and_viewer_cannot_mutate() {
         .web_save_user(&xrat_db::WebUser {
             username: "viewer".into(),
             role: "viewer".into(),
-            password_hash: hash_password("temporary password").unwrap(),
+            password_hash: hash_password(fixture_user_password()).unwrap(),
             credential_version: "v1".into(),
             enabled: true,
             must_change_password: true,
         })
         .await
         .unwrap();
-    let (cookie, me) = login(&router, "viewer", "temporary password").await;
+    let (cookie, me) = login(&router, "viewer", fixture_user_password()).await;
     assert_eq!(
         request(
             &router,
@@ -219,7 +234,7 @@ async fn temporary_password_can_be_changed_and_viewer_cannot_mutate() {
         .status(),
         StatusCode::FORBIDDEN
     );
-    assert_eq!(request(&router, "/api/v1/password", "POST", serde_json::json!({"current_password":"temporary password","new_password":"replacement password"}), &cookie, &me.csrf_token, "http://127.0.0.1:18203").await.status(), StatusCode::OK);
+    assert_eq!(request(&router, "/api/v1/password", "POST", serde_json::json!({"current_password":fixture_user_password(),"new_password":fixture_replacement_password()}), &cookie, &me.csrf_token, "http://127.0.0.1:18203").await.status(), StatusCode::OK);
     assert_eq!(
         request(
             &router,
@@ -234,7 +249,7 @@ async fn temporary_password_can_be_changed_and_viewer_cannot_mutate() {
         .status(),
         StatusCode::UNAUTHORIZED
     );
-    let (cookie, me) = login(&router, "viewer", "replacement password").await;
+    let (cookie, me) = login(&router, "viewer", fixture_replacement_password()).await;
     assert!(!me.user.must_change_password);
     for path in ["/api/v1/actions", "/api/v1/users", "/api/v1/tokens"] {
         assert_eq!(
@@ -270,7 +285,7 @@ fn transport_rejects_insecure_public_binds_and_proxy_without_origin() {
 #[tokio::test]
 async fn scoped_tokens_and_expired_sessions_are_rejected() {
     let (router, state) = fixture().await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         "/api/v1/tokens",
@@ -347,7 +362,7 @@ async fn proxy_https_uses_secure_cookies_without_certificate_files() {
     settings.web.enabled = true;
     settings.web.admin_username = "admin".into();
     settings.web.admin_password_hash = Some(SecretString::Literal(
-        hash_password("correct horse battery").unwrap(),
+        hash_password(fixture_admin_password()).unwrap(),
     ));
     settings.web.transport = crate::app::config::WebTransport::ProxyHttps;
     settings.web.public_url = Some("https://public.example".into());
@@ -358,7 +373,7 @@ async fn proxy_https_uses_secure_cookies_without_certificate_files() {
         &router,
         "/api/v1/login",
         "POST",
-        serde_json::json!({"username":"admin","password":"correct horse battery"}),
+        serde_json::json!({"username":"admin","password":fixture_admin_password()}),
         "",
         "",
         "https://public.example",
@@ -380,7 +395,7 @@ async fn proxy_https_uses_secure_cookies_without_certificate_files() {
         &router,
         "/api/v1/login",
         "POST",
-        serde_json::json!({"username":"admin","password":"correct horse battery"}),
+        serde_json::json!({"username":"admin","password":fixture_admin_password()}),
         "",
         "",
         "http://public.example",
@@ -407,7 +422,7 @@ async fn internal_errors_do_not_disclose_database_details() {
 #[tokio::test]
 async fn engine_logs_require_operator_and_handle_no_session() {
     let (router, _) = fixture().await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     assert_eq!(
         request(
             &router,
@@ -437,9 +452,9 @@ async fn engine_logs_require_operator_and_handle_no_session() {
         &to_bytes(response.into_body(), 1024).await.unwrap()[..],
         b"[]"
     );
-    let response = request(&router, "/api/v1/users", "POST", serde_json::json!({"username":"logviewer", "role":"viewer", "enabled":true, "password":"temporary password"}), &cookie, &me.csrf_token, "http://127.0.0.1:18203").await;
+    let response = request(&router, "/api/v1/users", "POST", serde_json::json!({"username":"logviewer", "role":"viewer", "enabled":true, "password":fixture_user_password()}), &cookie, &me.csrf_token, "http://127.0.0.1:18203").await;
     assert_eq!(response.status(), StatusCode::OK);
-    let (viewer, _) = login(&router, "logviewer", "temporary password").await;
+    let (viewer, _) = login(&router, "logviewer", fixture_user_password()).await;
     assert_eq!(
         request(
             &router,
@@ -461,7 +476,7 @@ async fn host_unlock_requires_password_and_is_scoped_expiring_and_revocable() {
     use super::security::{Principal, digest, now};
     use axum::http::HeaderMap;
     let (router, state) = fixture().await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let origin = "http://127.0.0.1:18203";
     let principal = Principal {
         user: me.user.clone(),
@@ -505,7 +520,7 @@ async fn host_unlock_requires_password_and_is_scoped_expiring_and_revocable() {
             &router,
             "/api/v1/host/unlock",
             "POST",
-            serde_json::json!({"password":"correct horse battery"}),
+            serde_json::json!({"password":fixture_admin_password()}),
             &cookie,
             "",
             origin
@@ -518,7 +533,7 @@ async fn host_unlock_requires_password_and_is_scoped_expiring_and_revocable() {
         &router,
         "/api/v1/host/unlock",
         "POST",
-        serde_json::json!({"password":"correct horse battery"}),
+        serde_json::json!({"password":fixture_admin_password()}),
         &cookie,
         &me.csrf_token,
         origin,
@@ -594,7 +609,7 @@ async fn settings_editor_preserves_validation_and_revision_checks() {
         .config_path;
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     std::fs::write(config, "[runtime]\nreplace_active_session = false\n").unwrap();
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         "/api/v1/settings",
@@ -699,7 +714,7 @@ async fn settings_batch_is_atomic_and_checks_revision() {
     std::fs::create_dir_all(config.parent().unwrap()).unwrap();
     let original = "[runtime]\nreplace_active_session = false\n";
     std::fs::write(config, original).unwrap();
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         "/api/v1/settings",
@@ -827,7 +842,7 @@ async fn settings_batch_is_atomic_and_checks_revision() {
 #[tokio::test]
 async fn account_edit_and_password_reset_preserve_unrelated_fields() {
     let (router, state) = fixture().await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let origin = "http://127.0.0.1:18203";
     let save = |role, enabled, password: Option<&str>| {
         serde_json::to_value(SaveUserRequest {
@@ -843,7 +858,7 @@ async fn account_edit_and_password_reset_preserve_unrelated_fields() {
             &router,
             "/api/v1/users",
             "POST",
-            save(Role::Viewer, true, Some("temporary password")),
+            save(Role::Viewer, true, Some(fixture_user_password())),
             &cookie,
             &me.csrf_token,
             origin
@@ -852,7 +867,7 @@ async fn account_edit_and_password_reset_preserve_unrelated_fields() {
         .status(),
         StatusCode::OK
     );
-    let (old_session, _) = login(&router, "account-editor-test", "temporary password").await;
+    let (old_session, _) = login(&router, "account-editor-test", fixture_user_password()).await;
     assert_eq!(
         request(
             &router,
@@ -877,7 +892,7 @@ async fn account_edit_and_password_reset_preserve_unrelated_fields() {
     assert!(
         super::security::verify(
             state.web.as_ref().unwrap(),
-            "temporary password".into(),
+            fixture_user_password().into(),
             record.password_hash
         )
         .await
@@ -902,7 +917,7 @@ async fn account_edit_and_password_reset_preserve_unrelated_fields() {
             &router,
             "/api/v1/users",
             "POST",
-            save(Role::Operator, false, Some("replacement password")),
+            save(Role::Operator, false, Some(fixture_replacement_password())),
             &cookie,
             &me.csrf_token,
             origin
@@ -921,7 +936,7 @@ async fn account_edit_and_password_reset_preserve_unrelated_fields() {
     assert!(
         !super::security::verify(
             state.web.as_ref().unwrap(),
-            "temporary password".into(),
+            fixture_user_password().into(),
             record.password_hash.clone()
         )
         .await
@@ -930,7 +945,7 @@ async fn account_edit_and_password_reset_preserve_unrelated_fields() {
     assert!(
         super::security::verify(
             state.web.as_ref().unwrap(),
-            "replacement password".into(),
+            fixture_replacement_password().into(),
             record.password_hash
         )
         .await

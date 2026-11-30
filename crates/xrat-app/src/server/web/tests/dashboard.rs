@@ -7,7 +7,7 @@ async fn dashboard_reports_fresh_settings_empty_states_and_real_refresh_times() 
     let context = state.web.as_ref().unwrap().context.as_ref().unwrap();
     std::fs::create_dir_all(context.runtime_paths.config_path.parent().unwrap()).unwrap();
     std::fs::write(&context.runtime_paths.config_path, "[testing.tcp]\nenabled = true\n[testing.icmp]\nenabled = false\n[testing.real_delay]\nenabled = false\n[runtime.stats]\nenabled = false\n[runtime.tun]\nenabled = true\n").unwrap();
-    let (cookie, _) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, _) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         "/api/v1/overview?dashboard=true",
@@ -187,7 +187,7 @@ async fn runtime_details_require_auth_and_handle_no_daemon_or_connection() {
         .status(),
         StatusCode::UNAUTHORIZED
     );
-    let (cookie, _) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, _) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         "/api/v1/overview/runtime",

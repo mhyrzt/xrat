@@ -61,7 +61,7 @@ pub(super) async fn seed(state: &ServerState) -> Vec<i64> {
 #[tokio::test]
 async fn bulk_actions_require_operator_csrf_and_bounded_unique_ids() {
     let (router, state) = fixture().await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let origin = "http://127.0.0.1:18203";
     for ids in [vec![], vec![1, 1], vec![0], (1..=501).collect()] {
         let body = serde_json::to_value(Action::Bulk {
@@ -108,14 +108,14 @@ async fn bulk_actions_require_operator_csrf_and_bounded_unique_ids() {
         .web_save_user(&xrat_db::WebUser {
             username: "viewer".into(),
             role: "viewer".into(),
-            password_hash: hash_password("viewer password").unwrap(),
+            password_hash: hash_password(fixture_user_password()).unwrap(),
             credential_version: "v1".into(),
             enabled: true,
             must_change_password: false,
         })
         .await
         .unwrap();
-    let (cookie, me) = login(&router, "viewer", "viewer password").await;
+    let (cookie, me) = login(&router, "viewer", fixture_user_password()).await;
     assert_eq!(
         request(
             &router,
@@ -142,7 +142,7 @@ async fn bulk_job_mutates_all_selected_configs_and_preserves_soft_delete_restore
     let (router, state) = fixture().await;
     let ids = seed(&state).await;
     assert_eq!(ids.len(), 2);
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     for operation in [
         BulkOperation::Disable,
         BulkOperation::Enable,
@@ -258,7 +258,7 @@ async fn overview_exposes_table_metadata_without_raw_credentials() {
         })
         .await
         .unwrap();
-    let (cookie, _) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, _) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         "/api/v1/overview",

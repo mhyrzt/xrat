@@ -138,12 +138,22 @@ fn nodes() -> Vec<(String, Node)> {
 }
 
 fn password(method: &str) -> &'static str {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use std::sync::OnceLock;
+
+    static SHORT: OnceLock<String> = OnceLock::new();
+    static LONG: OnceLock<String> = OnceLock::new();
+    static STANDARD_PASSWORD: OnceLock<String> = OnceLock::new();
     match method {
-        "2022-blake3-aes-128-gcm" => "MDEyMzQ1Njc4OWFiY2RlZg==",
-        "2022-blake3-aes-256-gcm" | "2022-blake3-chacha20-poly1305" => {
-            "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+        "2022-blake3-aes-128-gcm" => {
+            SHORT.get_or_init(|| STANDARD.encode(uuid::Uuid::new_v4().as_bytes()))
         }
-        _ => "fixture-password",
+        "2022-blake3-aes-256-gcm" | "2022-blake3-chacha20-poly1305" => LONG.get_or_init(|| {
+            let first = uuid::Uuid::new_v4();
+            let second = uuid::Uuid::new_v4();
+            STANDARD.encode([first.as_bytes().as_slice(), second.as_bytes().as_slice()].concat())
+        }),
+        _ => STANDARD_PASSWORD.get_or_init(|| uuid::Uuid::new_v4().to_string()),
     }
 }
 
@@ -171,7 +181,7 @@ fn inbounds(mask: u8) -> Vec<SingboxInbound> {
                 8388,
                 "udp",
                 "aes-128-gcm",
-                "fixture-password",
+                password("aes-128-gcm"),
             )
             .unwrap(),
         );

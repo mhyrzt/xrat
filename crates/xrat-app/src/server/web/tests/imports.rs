@@ -7,7 +7,7 @@ async fn http_import_and_refresh_preserve_shared_naming_rules() {
     let context = state.web.as_ref().unwrap().context.as_ref().unwrap();
     std::fs::write(&context.runtime_paths.config_path, "").unwrap();
     let (url, server) = crate::app::tests::fixtures::named_subscription_url(3).await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     for (action, expected) in [
         (
             Action::Import {

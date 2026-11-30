@@ -111,7 +111,7 @@ async fn collector_samples_without_dashboard_requests_and_stops_when_state_is_dr
     let mut settings = ServerSettings::default();
     settings.web.admin_username = "admin".into();
     settings.web.admin_password_hash = Some(SecretString::Literal(
-        super::super::hash_password("test password").unwrap(),
+        super::super::hash_password(&uuid::Uuid::new_v4().to_string()).unwrap(),
     ));
     let mut web = WebState::new(&settings).unwrap();
     web.context = Some(context);

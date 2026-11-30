@@ -37,7 +37,7 @@ async fn raw_xray_profile_download_requires_authorization_and_is_not_a_subscript
             .status(),
         StatusCode::UNAUTHORIZED
     );
-    let (cookie, _) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, _) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         &path,
@@ -111,7 +111,7 @@ async fn subscription_query_tokens_obey_revocation_roles_and_credential_versions
  {
     let (router, state) = fixture().await;
     tables::seed(&state).await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let token = token(&router, &cookie, &me.csrf_token).await;
     let path = format!("/b64?token={}&enabled=false&state=all", token.token);
     assert_eq!(decoded(&router, &path).await.lines().count(), 2);
@@ -132,14 +132,14 @@ async fn subscription_query_tokens_obey_revocation_roles_and_credential_versions
         .web_save_user(&xrat_db::WebUser {
             username: "share-user".into(),
             role: "operator".into(),
-            password_hash: hash_password("test password long").unwrap(),
+            password_hash: hash_password(fixture_user_password()).unwrap(),
             credential_version: "v1".into(),
             enabled: true,
             must_change_password: false,
         })
         .await
         .unwrap();
-    let (cookie, me) = login(&router, "share-user", "test password long").await;
+    let (cookie, me) = login(&router, "share-user", fixture_user_password()).await;
     let token = self::token(&router, &cookie, &me.csrf_token).await;
     let path = format!("/b64?token={}", token.token);
     assert_eq!(decoded(&router, &path).await.lines().count(), 2);
@@ -194,7 +194,7 @@ async fn share_exports_match_subscription_filters_and_selected_ids_including_del
         .set_config_enabled(ids[1].into(), false)
         .await
         .unwrap();
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let token = token(&router, &cookie, &me.csrf_token).await;
     let filter = ConfigFilter {
         show_deleted: true,
@@ -309,7 +309,7 @@ async fn subscription_accepts_legacy_keys_and_account_tokens_with_token_preceden
             .count(),
         2
     );
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let token = token(&router, &cookie, &me.csrf_token).await;
     let url = format!(
         "/b64?token={}&key=wrong&enabled=false&state=all",
@@ -333,7 +333,7 @@ async fn subscription_accepts_legacy_keys_and_account_tokens_with_token_preceden
 async fn selected_read_token_mints_subscription_only_credentials_and_revocation_cascades() {
     let (router, state) = fixture().await;
     tables::seed(&state).await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     token(&router, &cookie, &me.csrf_token).await;
     let parent = state.db.web_tokens("admin").await.unwrap().remove(0);
     let endpoint = format!("/api/v1/tokens/{}/subscription", parent.token_hash);
@@ -440,7 +440,7 @@ async fn selected_read_token_mints_subscription_only_credentials_and_revocation_
 async fn qr_preview_reports_capacity_without_exposing_raw_configs() {
     let (router, state) = fixture().await;
     let ids = tables::seed(&state).await;
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         "/api/v1/configs/share/preview",
@@ -521,7 +521,7 @@ async fn subscription_source_sharing_is_on_demand_and_requires_operator_access()
             .status(),
         StatusCode::UNAUTHORIZED
     );
-    let (cookie, _) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, _) = login(&router, "admin", fixture_admin_password()).await;
     let response = request(
         &router,
         &path,
@@ -586,14 +586,14 @@ async fn subscription_source_sharing_is_on_demand_and_requires_operator_access()
         .web_save_user(&xrat_db::WebUser {
             username: "source-viewer".into(),
             role: "viewer".into(),
-            password_hash: hash_password("viewer password long").unwrap(),
+            password_hash: hash_password(fixture_user_password()).unwrap(),
             credential_version: "v1".into(),
             enabled: true,
             must_change_password: false,
         })
         .await
         .unwrap();
-    let (viewer, _) = login(&router, "source-viewer", "viewer password long").await;
+    let (viewer, _) = login(&router, "source-viewer", fixture_user_password()).await;
     assert_eq!(
         request(
             &router,
@@ -619,7 +619,7 @@ async fn multiselect_exports_and_subscription_links_use_identical_matching() {
         .set_config_enabled(ids[1].into(), false)
         .await
         .unwrap();
-    let (cookie, me) = login(&router, "admin", "correct horse battery").await;
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
     let token = token(&router, &cookie, &me.csrf_token).await;
     let filter = ConfigFilter {
         protocol: "vless,ss".into(),

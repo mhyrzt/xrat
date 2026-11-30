@@ -40,6 +40,8 @@ async fn machine_frontend_http_preserves_auth_csrf_roles_and_service_catalog() {
             fixtures::{test_node, test_source},
         },
     };
+    let admin_password = uuid::Uuid::new_v4().to_string();
+    let viewer_password = uuid::Uuid::new_v4().to_string();
     let (mut owner, _owner_root) = TestAppBuilder::new("machine-http").build_with_root().await;
     owner.app_config.routing.block.domain = vec!["full:blocked.machine.example".into()];
     owner
@@ -54,7 +56,7 @@ async fn machine_frontend_http_preserves_auth_csrf_roles_and_service_catalog() {
     context.app_config.server.web.enabled = true;
     context.app_config.server.web.admin_username = "admin".into();
     context.app_config.server.web.admin_password_hash = Some(SecretString::Literal(
-        crate::server::hash_password("test administrator password").unwrap(),
+        crate::server::hash_password(&admin_password).unwrap(),
     ));
     let router = crate::server::build_router_from_context(
         &context,
@@ -126,7 +128,7 @@ async fn machine_frontend_http_preserves_auth_csrf_roles_and_service_catalog() {
         &router,
         "/api/v1/login",
         "POST",
-        serde_json::json!({"username":"admin","password":"test administrator password"}),
+        serde_json::json!({"username":"admin","password":&admin_password}),
         "",
         "",
     )
@@ -226,7 +228,7 @@ async fn machine_frontend_http_preserves_auth_csrf_roles_and_service_catalog() {
         .web_save_user(&xrat_db::WebUser {
             username: "viewer".into(),
             role: "viewer".into(),
-            password_hash: crate::server::hash_password("test viewer password").unwrap(),
+            password_hash: crate::server::hash_password(&viewer_password).unwrap(),
             credential_version: "v1".into(),
             enabled: true,
             must_change_password: false,
@@ -237,7 +239,7 @@ async fn machine_frontend_http_preserves_auth_csrf_roles_and_service_catalog() {
         &router,
         "/api/v1/login",
         "POST",
-        serde_json::json!({"username":"viewer","password":"test viewer password"}),
+        serde_json::json!({"username":"viewer","password":&viewer_password}),
         "",
         "",
     )

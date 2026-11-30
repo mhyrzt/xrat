@@ -110,7 +110,7 @@ fn rejects_invalid_managed_inbound_settings() {
             8388,
             "quic",
             "aes-128-gcm",
-            "secret",
+            uuid::Uuid::new_v4().to_string(),
         )
         .unwrap_err()
         .contains("must be tcp or udp")
@@ -122,7 +122,7 @@ fn rejects_invalid_managed_inbound_settings() {
             8388,
             "tcp",
             "chacha20-poly1305",
-            "secret",
+            uuid::Uuid::new_v4().to_string(),
         )
         .unwrap_err()
         .contains("unsupported Shadowsocks inbound method")
@@ -691,9 +691,16 @@ fn rejects_native_unsupported_shadowsocks_inbound_methods() {
         "xchacha20",
     ] {
         assert!(
-            SingboxInbound::shadowsocks("ss-in", "127.0.0.1", 8388, "tcp", method, "secret")
-                .unwrap_err()
-                .contains("unsupported Shadowsocks inbound method")
+            SingboxInbound::shadowsocks(
+                "ss-in",
+                "127.0.0.1",
+                8388,
+                "tcp",
+                method,
+                uuid::Uuid::new_v4().to_string()
+            )
+            .unwrap_err()
+            .contains("unsupported Shadowsocks inbound method")
         );
     }
 }
