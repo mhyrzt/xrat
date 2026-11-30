@@ -168,6 +168,7 @@ pub(crate) fn category_label(category: &str) -> &str {
     match category {
         "runtime" => "Runtime",
         "dns" => "DNS",
+        "gateway" => "Gateway",
         "routing" => "Routing",
         "testing" => "Connection tests",
         "subscriptions" => "Subscriptions",
@@ -181,6 +182,7 @@ pub(crate) fn category_caption(category: &str) -> &'static str {
     match category {
         "runtime" => "Proxy engines, listeners, and connection behavior.",
         "dns" => "Resolvers, DNS listeners, and fake IP behavior.",
+        "gateway" => "LAN interface, IPv4 subnet, and local exceptions.",
         "routing" => "Direct connections, blocked destinations, and routing rules.",
         "testing" => "Timeouts and options for connection tests.",
         "subscriptions" => "How subscription sources are refreshed.",
@@ -217,6 +219,7 @@ pub(crate) fn section_label(group: &str) -> String {
 }
 pub(crate) fn effect_label(effect: &str) -> &'static str {
     match effect {
+        "gateway install" => "Next gateway installation",
         "runtime restart" => "Runtime restart",
         "daemon restart" => "Daemon restart",
         _ => "Applies to new operations",
@@ -224,6 +227,9 @@ pub(crate) fn effect_label(effect: &str) -> &'static str {
 }
 pub(crate) fn effect_help(effect: &str) -> &'static str {
     match effect {
+        "gateway install" => {
+            "Applies on the next gateway installation. Reinstall an existing gateway to apply."
+        }
         "runtime restart" => "Restart the active proxy runtime to apply this change.",
         "daemon restart" => "Restart the XRAT daemon to apply this change.",
         _ => "Applies to subsequent operations without a restart.",
