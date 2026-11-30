@@ -542,6 +542,10 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
                                     } else {
                                         format!("saved {changed_count} setting(s)")
                                     };
+                                    if outcome.effects.contains(&SettingEffect::GatewayInstall) {
+                                        message.push_str(". ");
+                                        message.push_str(SettingEffect::GatewayInstall.help_text());
+                                    }
                                     let is_error = if let Some(error) = reload_error {
                                         message.push_str(&format!("; TUI reload failed: {error}"));
                                         true
