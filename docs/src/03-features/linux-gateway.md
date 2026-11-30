@@ -2,7 +2,11 @@
 
 This guide describes the development implementation of XRAT gateway mode.
 Managed Xray and sing-box passed TCP, UDP and DNS tests through an isolated
-x86-64 Linux guest. Raspberry Pi deployment still needs native ARM64 packet
+x86-64 Linux guest. The fixture also passed in disposable namespaces on an
+x86-64 Linux host at commit `9fd9e37a` with Xray 26.9.30 and sing-box 1.13.19.
+After the gateway modules were split, the managed-engine fixture passed again
+in disposable x86-64 Linux namespaces with Xray 26.7.11 and sing-box 1.13.21.
+Raspberry Pi deployment still needs native ARM64 packet
 and reboot acceptance with the selected engine. See the
 [acceptance matrix](../06-architecture/gateway.md#verification-and-traceability-matrix).
 
@@ -103,7 +107,27 @@ just runtime-gateway /path/to/xrat /path/to/xray /path/to/sing-box /path/to/rece
 ```
 
 The test records controlled SOCKS and origin observations for TCP, UDP, and DNS.
-Run the Raspberry Pi reboot checks separately on native ARM64 hardware.
+For native acceptance, run it on the Raspberry Pi with ARM64 builds of XRAT
+and both engines. Save the XRAT commit, kernel version, engine versions, and
+receipt directory with the results.
+
+For each engine, run a separate reboot check on a dedicated gateway with
+console access and one test client:
+
+1. Install and connect the gateway, then confirm proxied TCP, UDP, and DNS from
+   the client. Start an upstream capture on a separate machine so it can
+   continue through the Pi's reboot.
+2. Keep client probes running and reboot the Pi. Record
+   `/proc/sys/kernel/random/boot_id` before and after to establish that the
+   kernel restarted. Check the upstream capture for any direct client traffic
+   during shutdown, startup, and recovery.
+3. Check gateway status and daemon logs. Confirm the closed guard is present
+   before enabling capture. If daemon startup restores the connection
+   automatically, use the daemon logs and upstream capture to check that
+   ordering. Verify proxied client traffic after recovery.
+4. Disconnect and verify that off-LAN client traffic stops. Return the test
+   client to its original gateway, then remove the XRAT installation and
+   record the final status.
 
 A status such as `closed_guard_observed` or `active_guard_observed` reports
 kernel rule read-back. Use client packet tests to verify forwarding separately. If the status is degraded or unknown,

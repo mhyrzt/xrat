@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 mod types;
+pub const NFT_KILL_SWITCH_TABLE: &str = "xrat_killswitch";
 pub use types::KillSwitchConfig;
 
 #[cfg(target_os = "linux")]

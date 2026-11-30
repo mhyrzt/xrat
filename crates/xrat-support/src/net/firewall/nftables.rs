@@ -4,7 +4,7 @@ use std::process::Stdio;
 use super::find_in_path;
 use super::types::KillSwitchConfig;
 
-pub const TABLE_NAME: &str = "xrat_killswitch";
+pub use super::NFT_KILL_SWITCH_TABLE as TABLE_NAME;
 
 pub fn is_available() -> bool {
     find_in_path("nft").is_some()

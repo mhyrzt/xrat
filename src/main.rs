@@ -56,7 +56,7 @@ async fn run(args: &cli::Cli) -> xrat::app::Result<()> {
         return xrat::app::commands::validate::run(validate_args);
     }
     if let cli::Command::Gateway(gateway_args) = &args.command {
-        return xrat::app::commands::gateway::run(args, gateway_args).await;
+        return xrat::app::commands::gateway::run_with_cli(args, gateway_args).await;
     }
     if let cli::Command::Upgrade(upgrade_args) = &args.command {
         let config_path = xrat::app::context::resolve_config_path(args)?;

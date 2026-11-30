@@ -61,7 +61,7 @@ fn inspect_nft_output(data: &[u8]) -> Result<Check, String> {
         if let Some(table) = entry.get("table") {
             host_guard |= table.get("family").and_then(|value| value.as_str()) == Some("inet")
                 && table.get("name").and_then(|value| value.as_str())
-                    == Some(xrat_support::net::firewall::nftables::TABLE_NAME);
+                    == Some(xrat_support::net::firewall::NFT_KILL_SWITCH_TABLE);
         }
         if let Some(chain) = entry.get("chain") {
             let Some(hook) = chain.get("hook").and_then(|value| value.as_str()) else {

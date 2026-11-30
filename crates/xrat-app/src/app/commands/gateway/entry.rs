@@ -2,10 +2,26 @@ use super::actions::run_with_engine_path;
 use crate::app::{
     AppError, Result,
     config::{self, AppConfig},
+    context::AppContext,
 };
 use crate::cli::{Cli, GatewayAction, GatewayArgs};
 
-pub async fn run(cli: &Cli, args: &GatewayArgs) -> Result<()> {
+pub async fn run(context: &AppContext, args: &GatewayArgs) -> Result<()> {
+    let engine_path = match context.app_config.runtime.engine.as_str() {
+        "xray" => Some(context.runtime_paths.xray_path.as_path()),
+        "sing-box" => Some(context.runtime_paths.sing_box_path.as_path()),
+        _ => None,
+    };
+    run_with_engine_path(
+        &context.app_config,
+        args,
+        engine_path,
+        Some(&context.runtime_paths.runtime_dir),
+    )
+    .await
+}
+
+pub async fn run_with_cli(cli: &Cli, args: &GatewayArgs) -> Result<()> {
     let path = match &cli.config {
         Some(path) => path.clone(),
         None => crate::app::app_paths::resolve()?.config_path,
@@ -51,12 +67,4 @@ pub async fn run(cli: &Cli, args: &GatewayArgs) -> Result<()> {
         .ok()
         .map(|paths| paths.root_dir.join("runtime"));
     run_with_engine_path(&config, args, Some(&engine_path), runtime_dir.as_deref()).await
-}
-
-pub async fn run_with_config(
-    config: &AppConfig,
-    args: &GatewayArgs,
-    runtime_dir: &std::path::Path,
-) -> Result<()> {
-    run_with_engine_path(config, args, None, Some(runtime_dir)).await
 }

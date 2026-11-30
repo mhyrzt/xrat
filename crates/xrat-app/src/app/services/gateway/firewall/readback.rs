@@ -4,11 +4,13 @@ pub(super) fn matches_closed(objects: &[Value], intent: &InstallIntent) -> bool 
     let [table, chain, local @ .., rule] = objects else {
         return false;
     };
-    if local.len() != intent.local_subnets.len() * 2
+    let (local_rules, remainder) = local.as_chunks::<2>();
+    if !remainder.is_empty()
+        || local_rules.len() != intent.local_subnets.len()
         || !intent
             .local_subnets
             .iter()
-            .zip(local.chunks_exact(2))
+            .zip(local_rules)
             .all(|(subnet, rules)| {
                 matches_local_rule(&rules[0]["rule"], intent, &intent.lan_subnet, subnet, false)
                     && matches_local_rule(
