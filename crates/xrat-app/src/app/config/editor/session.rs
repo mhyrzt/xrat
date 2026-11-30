@@ -101,7 +101,16 @@ impl ConfigEditSession {
         let mut changed_paths = Vec::new();
         let mut effects = BTreeSet::new();
         for setting in self.settings.iter().filter(|setting| setting.is_dirty()) {
-            if setting.reset {
+            let cleared = match &setting.value {
+                SettingValue::Text(value) => {
+                    OPTIONAL_TEXT_PATHS.contains(&setting.path.as_str()) && value.is_empty()
+                }
+                SettingValue::List(values) => {
+                    setting.path == CLEARABLE_LIST_PATH && values.is_empty()
+                }
+                _ => false,
+            };
+            if setting.reset || cleared {
                 remove_path(&mut document, &setting.path);
             } else {
                 set_path(&mut document, &setting.path, setting_item(setting)?);

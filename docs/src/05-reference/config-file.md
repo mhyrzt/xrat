@@ -436,6 +436,17 @@ allow_lan = true
 
 ---
 
+## [gateway]
+
+Use these settings for a Linux IPv4 gateway. Leave `interface` and `lan_subnet`
+unset for automatic discovery. Use canonical IPv4 network CIDRs for the LAN
+subnet and any additional directly reachable networks in `local_subnets`.
+An empty list removes the additional exceptions.
+
+The TUI and Web Settings editors save these values to the config file. They
+take effect at the next gateway installation. Reinstall an existing gateway
+to apply changes. See the [Linux gateway guide](../03-features/linux-gateway.md).
+
 ## [routing]
 
 Routing configuration.

@@ -399,3 +399,9 @@ pac_allowed_hosts = ["localhost", "127.0.0.1", "::1"]
 # accent = "#89b4fa"
 # selection_background = "#45475a"
 # selection_foreground = "#cdd6f4"
+
+# [gateway]
+# Omit interface and lan_subnet for discovery.
+# interface = "eth0"
+# lan_subnet = "192.168.10.0/24"
+# local_subnets = ["192.168.20.0/24"]

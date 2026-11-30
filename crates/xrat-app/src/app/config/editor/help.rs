@@ -25,6 +25,21 @@ pub(super) const FALLBACK: SettingHelp = help(
 
 pub(super) fn for_path(path: &str) -> Option<SettingHelp> {
     Some(match path {
+        "gateway.interface" => help(
+            "LAN interface for the Linux gateway.",
+            "Leave empty for discovery.",
+            "interface = \"eth0\"",
+        ),
+        "gateway.lan_subnet" => help(
+            "IPv4 network served by the gateway.",
+            "Use an IPv4 network CIDR or leave empty for discovery.",
+            "lan_subnet = \"192.168.10.0/24\"",
+        ),
+        "gateway.local_subnets" => help(
+            "Additional IPv4 networks that should remain directly reachable.",
+            "Enter IPv4 network CIDRs. Clear the list to remove exceptions.",
+            "local_subnets = [\"192.168.20.0/24\"]",
+        ),
         "runtime.engine" => help(
             "Selects the proxy engine used to generate and run configurations.",
             "",

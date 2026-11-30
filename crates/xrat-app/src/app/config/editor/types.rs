@@ -3,6 +3,7 @@ use super::prelude::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum SettingEffect {
     Live,
+    GatewayInstall,
     RuntimeRestart,
     DaemonRestart,
 }
@@ -11,6 +12,7 @@ impl SettingEffect {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Live => "live",
+            Self::GatewayInstall => "gateway install",
             Self::RuntimeRestart => "runtime restart",
             Self::DaemonRestart => "daemon restart",
         }
@@ -19,6 +21,9 @@ impl SettingEffect {
     pub(crate) fn help_text(self) -> &'static str {
         match self {
             Self::Live => "Applies immediately to subsequent TUI operations.",
+            Self::GatewayInstall => {
+                "Applies on the next gateway installation. Reinstall an existing gateway to apply."
+            }
             Self::RuntimeRestart => "Requires restarting the active proxy runtime.",
             Self::DaemonRestart => "Requires restarting the xrat daemon.",
         }
