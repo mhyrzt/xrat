@@ -14,6 +14,8 @@ const NUMERIC_LIST_PATHS: &[&str] = &[
     "runtime.fragment.interval",
     "testing.real_delay.accepted_status_codes",
 ];
+pub(super) const OPTIONAL_TEXT_PATHS: &[&str] = &["gateway.interface", "gateway.lan_subnet"];
+pub(super) const CLEARABLE_LIST_PATH: &str = "gateway.local_subnets";
 const OPTIONAL_LIST_PATHS: &[&str] = &[
     "testing.real_delay.accepted_status_codes",
     "testing.real_delay.accepted_status_ranges",
@@ -29,6 +31,7 @@ pub(crate) fn operational_values(config: &AppConfig) -> Result<serde_json::Value
     insert_serialized(&mut root, "server", &config.server)?;
     insert_serialized(&mut root, "parser", &config.parser)?;
     insert_serialized(&mut root, "tui", &config.tui)?;
+    insert_serialized(&mut root, "gateway", &config.gateway)?;
     Ok(serde_json::Value::Object(root))
 }
 
@@ -116,6 +119,9 @@ pub(crate) fn build_setting(
 
 pub(crate) fn setting_label(path: &str) -> String {
     let key = match path {
+        "gateway.interface" => return "LAN interface".into(),
+        "gateway.lan_subnet" => return "LAN subnet".into(),
+        "gateway.local_subnets" => return "Additional local subnets".into(),
         "parser.parse_mode" => "mode",
         "runtime.fragment.packets_mode" => "packet_mode",
         "runtime.log.dns_log" => "dns_logging",
@@ -181,6 +187,9 @@ pub(crate) fn json_setting_value(path: &str, value: &serde_json::Value) -> Optio
                     })
                     .collect(),
             ))
+        }
+        serde_json::Value::Null if OPTIONAL_TEXT_PATHS.contains(&path) => {
+            Some(SettingValue::Text(String::new()))
         }
         serde_json::Value::Null if OPTIONAL_LIST_PATHS.contains(&path) => {
             Some(SettingValue::List(Vec::new()))
@@ -251,7 +260,9 @@ pub(crate) fn enum_options(path: &str) -> Option<&'static [&'static str]> {
 }
 
 pub(crate) fn setting_effect(path: &str) -> SettingEffect {
-    if path.starts_with("runtime.rotation.")
+    if path.starts_with("gateway.") {
+        SettingEffect::GatewayInstall
+    } else if path.starts_with("runtime.rotation.")
         || path.starts_with("subscriptions.")
         || path.starts_with("server.")
         || path == "runtime.restore_connection_on_start"

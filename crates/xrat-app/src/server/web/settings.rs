@@ -150,7 +150,10 @@ async fn save_changes(
         outcome
             .effects
             .iter()
-            .map(|effect| effect.label())
+            .map(|effect| match effect {
+                crate::app::config::SettingEffect::GatewayInstall => effect.help_text(),
+                _ => effect.label(),
+            })
             .collect::<Vec<_>>()
             .join(", ")
     )))

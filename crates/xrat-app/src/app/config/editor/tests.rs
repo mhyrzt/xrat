@@ -32,6 +32,7 @@ fn exposes_supported_roots_and_effective_defaults() {
         "runtime",
         "subscriptions",
         "routing",
+        "gateway",
         "dns",
         "testing",
         "server",
@@ -353,4 +354,64 @@ fn kill_switch_setting_is_three_state_enum() {
     // Cycle backward
     assert!(setting.cycle_enum(-1));
     assert_eq!(setting.value, SettingValue::Text("strict".to_string()));
+}
+
+#[test]
+fn gateway_settings_round_trip_and_clear() {
+    let (root, mut editor) = session("# keep me\n");
+    for (path, value) in [
+        ("gateway.interface", SettingValue::Text("eth0".into())),
+        (
+            "gateway.lan_subnet",
+            SettingValue::Text("192.168.10.0/24".into()),
+        ),
+        (
+            "gateway.local_subnets",
+            SettingValue::List(vec!["192.168.20.0/24".into()]),
+        ),
+    ] {
+        editor
+            .settings
+            .iter_mut()
+            .find(|setting| setting.path == path)
+            .unwrap()
+            .value = value;
+    }
+    let saved = editor.save().unwrap();
+    assert_eq!(saved.config.gateway.interface.as_deref(), Some("eth0"));
+    assert_eq!(
+        saved.effects,
+        [SettingEffect::GatewayInstall].into_iter().collect()
+    );
+
+    for setting in editor
+        .settings
+        .iter_mut()
+        .filter(|setting| setting.path.starts_with("gateway."))
+    {
+        setting.value = setting.default_value.clone();
+    }
+    assert_eq!(editor.save().unwrap().config.gateway, Default::default());
+    let contents = fs::read_to_string(root.path().join("config.toml")).unwrap();
+    assert!(contents.contains("# keep me"));
+    for key in ["interface", "lan_subnet", "local_subnets"] {
+        assert!(!contents.contains(key));
+    }
+}
+
+#[test]
+fn invalid_gateway_settings_leave_config_untouched() {
+    let contents = "# keep me\n";
+    let (root, mut editor) = session(contents);
+    editor
+        .settings
+        .iter_mut()
+        .find(|setting| setting.path == "gateway.lan_subnet")
+        .unwrap()
+        .value = SettingValue::Text("192.168.10.1/24".into());
+    assert!(editor.save().is_err());
+    assert_eq!(
+        fs::read_to_string(root.path().join("config.toml")).unwrap(),
+        contents
+    );
 }
