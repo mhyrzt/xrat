@@ -10,14 +10,17 @@ Raspberry Pi deployment still needs native ARM64 packet
 and reboot acceptance with the selected engine. See the
 [acceptance matrix](../06-architecture/gateway.md#verification-and-traceability-matrix).
 
-## Raspberry Pi setup
+## Linux host setup
 
-Use a 64-bit Debian-based Raspberry Pi OS installation on the Pi Zero 2 W.
-Keep the existing router in charge of Wi-Fi and DHCP. Give the Pi a stable IPv4
-address on the client network. The Pi and upstream router can share one
-interface, such as `wlan0` on a Pi Zero 2 W. The router must allow Wi-Fi
-stations to reach one another. Keep console access while preparing the
-network and validate the path with one client first.
+Use a Linux host connected to the client network and give it a stable IPv4
+address. The gateway and upstream router can share one network interface.
+Keep the existing router in charge of DHCP. If clients connect over Wi-Fi,
+the access point must allow them to reach the gateway. Keep console access
+while preparing the network and validate the path with one client first.
+
+A Raspberry Pi Zero 2 W running 64-bit Raspberry Pi OS is one possible host.
+Its Wi-Fi interface may be named `wlan0`; use the actual LAN interface name
+on your system.
 
 Install XRAT and the selected native Xray or sing-box core. Confirm that Linux
 provides `/dev/net/tun`, `ip` from iproute2 and `nft` from nftables. Run
@@ -34,11 +37,12 @@ settings applied by a network manager. Keep nftables flowtable offload disabled.
 An external firewall manager that flushes the XRAT table can interrupt
 protection. Check the diagnostic output after any such changes.
 
-For a Pi at `192.168.1.2` on a `192.168.1.0/24` LAN, use settings like these:
+For a gateway host at `192.168.1.2` on a `192.168.1.0/24` LAN, use
+settings like these. Replace `eth0` with the host’s LAN interface:
 
 ```toml
 [gateway]
-interface = "wlan0"
+interface = "eth0"
 lan_subnet = "192.168.1.0/24"
 
 [runtime]
@@ -67,8 +71,8 @@ xrat gateway status
 
 Installation creates the closed forwarding guard. A successful connection adds
 capture routing and opens the path to the owned TUN. Configure the test client's
-**IPv4** default gateway to point to the Pi. Leave other clients on their usual
-gateway until the test client passes the checks below.
+**IPv4** default gateway to point to the gateway host. Leave other clients on
+their usual gateway until the test client passes the checks below.
 
 Clients reach other devices within their own subnet directly. Additional
 `local_subnets` exceptions require an exact IPv4 subnet directly attached to the
@@ -89,17 +93,18 @@ for those forwarded packets. Check the DNS and IPv6 boundary entries in
 A resolver on the client's own LAN can receive queries directly. A configured
 local-subnet exception can also send queries to that subnet without the proxy.
 A client can use another network interface, DNS path, or independent IPv6
-default route. Gateway mode controls IPv4 forwarding that reaches the Pi. It
-does not configure client IPv6 or enforce DNS for traffic that never arrives.
+default route. Gateway mode controls IPv4 forwarding that reaches the gateway
+host. It does not configure client IPv6 or enforce DNS for traffic that never
+arrives.
 
 ## Verify, disconnect, and remove
 
-Check that the client can reach the Pi and router. Test TCP and UDP to a known
-off-LAN endpoint and check the observed source at that endpoint. Run DNS
+Check that the client can reach the gateway host and router. Test TCP and UDP
+to a known off-LAN endpoint and check the observed source at that endpoint. Run DNS
 lookups over UDP and TCP. While testing, capture traffic at the physical
 upstream and distinguish the proxy connection from any direct client traffic.
 After `xrat disconnect`, off-LAN client traffic should stop while access to the
-Pi remains available. Repeat during a proxy crash, replacement and reboot
+gateway host remains available. Repeat during a proxy crash, replacement and reboot
 before relying on the setup.
 
 On a development Linux host with network namespaces and an accessible
@@ -119,8 +124,8 @@ console access and one test client:
 
 1. Install and connect the gateway, then confirm proxied TCP, UDP, and DNS from
    the client. Start an upstream capture on a separate machine so it can
-   continue through the Pi's reboot.
-2. Keep client probes running and reboot the Pi. Record
+   continue through the gateway host's reboot.
+2. Keep client probes running and reboot the gateway host. Record
    `/proc/sys/kernel/random/boot_id` before and after to establish that the
    kernel restarted. Check the upstream capture for any direct client traffic
    during shutdown, startup, and recovery.

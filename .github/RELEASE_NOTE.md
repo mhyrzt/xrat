@@ -1,38 +1,31 @@
-## xrat v0.35.1
+## xrat v0.36.0
 
-This release adds complete Xray JSON profiles, automatic daemon connection
-restore, and more reliable runtime status reporting.
+This release introduces Linux IPv4 gateway mode, allowing selected LAN clients
+to use a managed Xray or sing-box connection.
 
-### Xray JSON profiles
+### Linux IPv4 gateway
 
-- Import and run complete Xray JSON configurations while preserving the full
-  profile in the database.
-- Use these profiles through the CLI, TUI, and daemon. Operations that cannot
-  safely manage a raw profile are rejected explicitly.
-- Profile data is included in database backup and restore.
+- Inspect prerequisites with `xrat gateway doctor` and preview installation with
+  `xrat gateway install --dry-run`.
+- Install a forwarding guard, connect a managed proxy, inspect observed gateway
+  protection, and remove XRAT-owned resources with the gateway commands.
+- Configure the LAN interface, subnet, and local exceptions in the config file,
+  TUI settings, or Web settings. Reinstall an existing gateway to apply changes.
+- Read the [gateway setup guide](https://mhyrzt.github.io/xrat/03-features/linux-gateway.html)
+  for client setup, DNS, diagnostics, recovery, and removal.
 
-### Daemon startup
+### Fixes and maintenance
 
-- Restore the previously active connection when the daemon starts after a
-  normal shutdown or reboot.
-- Preserve an intentional manual disconnect and retry startup when the network
-  is not ready yet.
-
-### Runtime status
-
-- Report the active runtime session even when a historical record has a later
-  wall-clock timestamp, keeping process and TUN health aligned with the running
-  connection.
+- Update ZIP, Hickory DNS, rustls, and QUIC dependencies.
+- Harden Windows security descriptor and route table handling.
+- Improve Gateway DNS and IPv6 boundary diagnostics.
 
 ### Upgrade notes
 
 - No database migrations are required.
-- Windows support remains experimental; automated checks do not replace
-  interactive Windows and actual TUN traffic acceptance work.
+- Gateway mode is Linux IPv4 only. Client IPv6 routes and local DNS paths can
+  bypass the gateway. Xray and sing-box packet tests passed in isolated x86-64
+  Linux namespaces. Native ARM64 and reboot acceptance remain pending.
+- Windows support remains experimental.
 
-Thanks to [@yarreg](https://github.com/yarreg) for reporting these behaviors in
-[#289](https://github.com/mhyrzt/xrat/issues/289),
-[#290](https://github.com/mhyrzt/xrat/issues/290), and
-[#291](https://github.com/mhyrzt/xrat/issues/291).
-
-**Full Changelog**: https://github.com/mhyrzt/xrat/compare/v0.35.0...v0.35.1
+**Full Changelog**: https://github.com/mhyrzt/xrat/compare/v0.35.1...v0.36.0
