@@ -45,6 +45,7 @@ For detailed setup, command references, and SDK documentation, visit
 - [Web UI](#web-ui)
 - [CLI workflows](#cli-workflows)
 - [System traffic with TUN](#system-traffic-with-tun)
+- [Linux IPv4 gateway](#linux-ipv4-gateway)
 - [A few more useful commands](#-a-few-more-useful-commands)
 - [More to explore](#more-to-explore)
 - [Rust SDK](#rust-sdk)
@@ -568,6 +569,50 @@ needed). V2Ray TUN is unsupported.
 See [TUN commands](docs/src/02-cli/tun.md) and
 [TUN capture](docs/src/03-features/runtime-management.md#tun-capture) for
 privilege diagnostics, routing settings, and interface cleanup behavior.
+
+## Linux IPv4 gateway
+
+Share a managed Xray or sing-box connection with selected devices on your LAN.
+XRAT installs a forwarding guard, then routes client IPv4 traffic through the
+connected proxy. The gateway host and upstream router can share one interface.
+
+On a Linux host with `/dev/net/tun`, `ip`, `nft`, and the required network
+privileges, configure the LAN interface and subnet in your existing config:
+
+```toml
+[gateway]
+interface = "eth0"
+lan_subnet = "192.168.1.0/24"
+
+[runtime]
+engine = "sing-box"
+
+[runtime.tun]
+enabled = true
+auto_route = false
+```
+
+Replace the interface and subnet with your network values and use a saved proxy
+config ref in place of `a1b2`. Keep the local SOCKS readiness listener enabled.
+
+```bash
+xrat gateway doctor
+xrat gateway install --dry-run
+xrat gateway install
+xrat connect a1b2
+xrat gateway status
+```
+
+Point one test client's IPv4 default gateway at the XRAT host and verify TCP,
+UDP, and DNS before moving other clients. Gateway settings are also available in
+the TUI and Web settings editors. Changes to those settings require a gateway
+reinstall to apply to an existing installation.
+
+Gateway forwarding is IPv4 only. Client IPv6 routes and DNS on the local LAN can
+bypass it. Xray and sing-box have passed isolated x86 Linux packet tests; native
+ARM64 and reboot acceptance remain pending. See the
+[Linux gateway guide](docs/src/03-features/linux-gateway.md) for prerequisites,
+DNS and IPv6 limits, verification, recovery, and removal.
 
 ## More to explore
 
