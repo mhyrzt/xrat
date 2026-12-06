@@ -1,31 +1,23 @@
-## xrat v0.36.0
+## Runtime output
 
-This release introduces Linux IPv4 gateway mode, allowing selected LAN clients
-to use a managed Xray or sing-box connection.
+Runtime commands now show the config name, subscription, and config identifier
+on separate lines. This applies to connection results, runtime and daemon
+status, rotation results and candidates, and TUN output.
 
-### Linux IPv4 gateway
+```text
+active config  FeyVPN🇩🇪 (IPv6)
+subscription   feyvpn
+config ref     2d20470f7e21
+```
 
-- Inspect prerequisites with `xrat gateway doctor` and preview installation with
-  `xrat gateway install --dry-run`.
-- Install a forwarding guard, connect a managed proxy, inspect observed gateway
-  protection, and remove XRAT-owned resources with the gateway commands.
-- Configure the LAN interface, subnet, and local exceptions in the config file,
-  TUI settings, or Web settings. Reinstall an existing gateway to apply changes.
-- Read the [gateway setup guide](https://mhyrzt.github.io/xrat/03-features/linux-gateway.html)
-  for client setup, DNS, diagnostics, recovery, and removal.
+JSON output keeps the same fields and values. Scripts that parse the
+human-readable output may need to account for the new rows.
 
-### Fixes and maintenance
+## Maintenance
 
-- Update ZIP, Hickory DNS, rustls, and QUIC dependencies.
-- Harden Windows security descriptor and route table handling.
-- Improve Gateway DNS and IPv6 boundary diagnostics.
+- Updated the transitive `cookie` dependency to 0.18.3 ([#321](https://github.com/mhyrzt/xrat/pull/321)).
+- Cleaned up duplicate and unused Cargo manifest entries.
 
-### Upgrade notes
+This release requires no database migration.
 
-- No database migrations are required.
-- Gateway mode is Linux IPv4 only. Client IPv6 routes and local DNS paths can
-  bypass the gateway. Xray and sing-box packet tests passed in isolated x86-64
-  Linux namespaces. Native ARM64 and reboot acceptance remain pending.
-- Windows support remains experimental.
-
-**Full Changelog**: https://github.com/mhyrzt/xrat/compare/v0.35.1...v0.36.0
+[Full changelog](https://github.com/mhyrzt/xrat/compare/v0.36.0...v0.36.1)
