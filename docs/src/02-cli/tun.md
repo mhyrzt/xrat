@@ -53,7 +53,9 @@ xrat tun status
 TUN status
 engine                xray 26.7.11
 active capture        yes
-active config         a1b2c3
+active config         Paris
+subscription          Work VPN
+config ref            a1b2c3
 active interface      xrat0
 engine check          ready
 configured TUN        yes

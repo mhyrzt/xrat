@@ -137,6 +137,18 @@ pub async fn run(context: &AppContext, args: &DaemonArgs) -> crate::app::Result<
                     http_api_enabled: false,
                     http_api_addr: None,
                 });
+                let [config, subscription, reference] = match payload.active_config_id {
+                    Some(id) => {
+                        super::runtime_output::config_label_by_id(
+                            &context.services().configs,
+                            id,
+                            Some(&id.to_string()),
+                        )
+                        .await
+                    }
+                    None => super::runtime_output::ConfigLabel::reference_only("-"),
+                }
+                .rows(["active config", "subscription", "config id"]);
                 println!(
                     "{}",
                     output::format_kv(
@@ -160,13 +172,9 @@ pub async fn run(context: &AppContext, args: &DaemonArgs) -> crate::app::Result<
                                     .map(|value| value.to_string())
                                     .unwrap_or_else(|| "-".to_string()),
                             ),
-                            (
-                                "active config",
-                                payload
-                                    .active_config_id
-                                    .map(|value| value.to_string())
-                                    .unwrap_or_else(|| "-".to_string()),
-                            ),
+                            config,
+                            subscription,
+                            reference,
                             (
                                 "pid running",
                                 output::bool_label(payload.pid_running).to_string(),

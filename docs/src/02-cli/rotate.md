@@ -107,6 +107,10 @@ config must be enabled, different from the active config, and pass native
 preflight validation. An unpinned manual rotation bypasses cooldown but still
 runs fresh candidate tests.
 
+The `rotate now` result shows the replacement config reference, name, and
+subscription. The human-readable `rotate status` output shows the same details
+for the active config and last candidate.
+
 ## Related
 
 - [`proxy`](proxy.md) — local proxy endpoints, shell, desktop, and PAC helpers

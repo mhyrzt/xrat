@@ -310,7 +310,7 @@ async fn machine_cli_runtime_adapters_resolve_the_machine_catalog_and_use_the_su
             }))
             .unwrap();
     });
-    command(&client, &["connect", &record.r#ref[..8], "--json"])
+    command(&client, &["connect", &record.r#ref[..8]])
         .await
         .unwrap();
     command(&client, &["status", "--json"]).await.unwrap();
@@ -325,6 +325,11 @@ async fn machine_cli_runtime_adapters_resolve_the_machine_catalog_and_use_the_su
         1
     );
     assert!(calls.iter().any(|request|matches!(&request.request,GatewayRequestKind::Catalog {request:CatalogRequest::Reference {config_id}} if *config_id==id)));
+    assert!(calls.iter().any(|request| matches!(
+        &request.request,
+        GatewayRequestKind::Catalog { request: CatalogRequest::Detail { config_id } }
+            if *config_id == id
+    )));
 }
 
 #[tokio::test]

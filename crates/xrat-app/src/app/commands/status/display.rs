@@ -1,7 +1,6 @@
-use crate::app::commands::output;
+use crate::app::commands::{output, runtime_output};
 use crate::app::context::AppContext;
 use crate::app::daemon::ipc::{DaemonResponse, RuntimeStatusPayload};
-use xrat_model::ConfigId;
 
 pub(super) async fn print_daemon_status(
     context: &AppContext,
@@ -14,13 +13,18 @@ pub(super) async fn print_daemon_status(
     let payload = response.payload.ok_or_else(|| {
         crate::app::AppError::InvalidArgument("daemon status response missing payload".to_string())
     })?;
-    let active_config_ref = config_ref(context, payload.active_config_id).await?;
+    let active_config_ref = runtime_output::config_label(
+        &context.services().configs,
+        payload.active_config_id,
+        as_json,
+    )
+    .await?;
     print_payload(payload, active_config_ref, as_json, "daemon")
 }
 
 pub(crate) fn print_payload(
     payload: RuntimeStatusPayload,
-    active_config_ref: Option<String>,
+    active_config_ref: Option<runtime_output::ConfigLabel>,
     as_json: bool,
     mode: &str,
 ) -> crate::app::Result<()> {
@@ -32,7 +36,7 @@ pub(crate) fn print_payload(
                 "runtime": payload.runtime_status,
                 "runtime_owned": payload.runtime_owned,
                 "session_id": payload.session_id,
-                "active_config_ref": active_config_ref,
+                "active_config_ref": active_config_ref.map(|config| config.reference),
                 "pid_running": payload.pid_running,
                 "http_api_enabled": payload.http_api_enabled,
                 "http_api_addr": payload.http_api_addr,
@@ -42,6 +46,9 @@ pub(crate) fn print_payload(
         return Ok(());
     }
 
+    let [config, subscription, reference] = active_config_ref
+        .unwrap_or_else(|| runtime_output::ConfigLabel::reference_only("-"))
+        .rows(["active config", "subscription", "config ref"]);
     println!(
         "{}",
         output::format_kv(
@@ -60,10 +67,9 @@ pub(crate) fn print_payload(
                         .map(|value| value.to_string())
                         .unwrap_or_else(|| "-".to_string()),
                 ),
-                (
-                    "active config",
-                    active_config_ref.unwrap_or_else(|| "-".to_string()),
-                ),
+                config,
+                subscription,
+                reference,
                 (
                     "TUN capture",
                     payload
@@ -103,14 +109,4 @@ pub(crate) fn print_payload(
         )
     );
     Ok(())
-}
-
-async fn config_ref(
-    context: &AppContext,
-    config_id: Option<ConfigId>,
-) -> crate::app::Result<Option<String>> {
-    let Some(config_id) = config_id else {
-        return Ok(None);
-    };
-    context.services().configs.reference(config_id).await
 }

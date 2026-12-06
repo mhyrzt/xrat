@@ -1,8 +1,8 @@
 use crate::app::Result;
-use crate::app::commands::{output, rotate};
+use crate::app::commands::{output, rotate, runtime_output};
 use crate::app::daemon::ipc;
 use crate::app::services::{
-    ConfigListRequest,
+    ConfigListRequest, ConfigService,
     machine_service::{GatewayPayload, GatewayRequestKind, MachineClient},
 };
 use crate::cli::{RotateAction, RotateArgs};
@@ -44,8 +44,12 @@ pub(super) async fn run(client: &MachineClient, args: &RotateArgs) -> Result<()>
             else {
                 return Err(super::entry::unexpected());
             };
-            let active = reference(client, payload.active_config_id).await?;
-            let candidate = reference(client, payload.last_candidate_config_id).await?;
+            let configs = ConfigService::for_machine(client.clone());
+            let active =
+                runtime_output::config_label(&configs, payload.active_config_id, args.json).await?;
+            let candidate =
+                runtime_output::config_label(&configs, payload.last_candidate_config_id, args.json)
+                    .await?;
             rotate::print_status(payload, active, candidate, args.json)?;
         }
         RotateAction::Now(args) => {
@@ -68,21 +72,11 @@ pub(super) async fn run(client: &MachineClient, args: &RotateArgs) -> Result<()>
                 }
                 Err(error) => return Err(error),
             };
-            let reference = client
-                .config_reference(payload.new_config_id)
-                .await?
-                .unwrap_or_else(|| "-".into());
-            rotate::print_rotation_result(payload, reference);
+            rotate::print_rotation_result(&ConfigService::for_machine(client.clone()), payload)
+                .await;
         }
     }
     Ok(())
-}
-
-async fn reference(client: &MachineClient, id: Option<ConfigId>) -> Result<Option<String>> {
-    match id {
-        Some(id) => client.config_reference(id).await,
-        None => Ok(None),
-    }
 }
 
 async fn initial_connection(

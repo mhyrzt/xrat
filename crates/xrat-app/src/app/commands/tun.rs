@@ -2,7 +2,7 @@ use crate::app::AppError;
 use crate::app::commands::output::{self, Align, Cell, Column};
 use crate::app::config::TunSplitMode;
 use crate::app::context::AppContext;
-use crate::app::services::split_tunnel;
+use crate::app::services::{ConfigService, split_tunnel};
 use crate::app::tun_privileges::{self, TunPrivilegeFile};
 use crate::cli::{
     ListFormat, TunAction, TunArgs, TunKillswitchActionArg, TunKillswitchArgs, TunModeArgs,
@@ -48,7 +48,7 @@ async fn enabled_command(
     } else {
         crate::app::services::tun_control::apply(&mut context, Some(enabled), false).await?
     };
-    print_tun_outcome(&outcome, args.json)
+    print_tun_outcome(&context.services().configs, outcome, args.json).await
 }
 
 async fn set_split_mode_command(
@@ -63,7 +63,7 @@ async fn set_split_mode_command(
             Ok(())
         })
         .await?;
-    print_tun_outcome(&outcome, args.json)
+    print_tun_outcome(&context.services().configs, outcome, args.json).await
 }
 
 async fn killswitch_command(
@@ -192,20 +192,32 @@ async fn killswitch_command(
     }
 }
 
-fn print_tun_outcome(
-    outcome: &crate::app::daemon::ipc::TunStatePayload,
+pub(super) async fn print_tun_outcome(
+    configs: &ConfigService,
+    outcome: crate::app::daemon::ipc::TunStatePayload,
     json: bool,
 ) -> crate::app::Result<()> {
     if json {
-        println!("{}", serde_json::to_string_pretty(outcome)?);
+        println!("{}", serde_json::to_string_pretty(&outcome)?);
     } else {
         println!(
             "{}",
             output::success(
-                crate::app::services::tun_control::message(outcome),
+                crate::app::services::tun_control::message(&outcome),
                 output::color_enabled()
             )
         );
+        if let Some(reference) = outcome.active_config_ref.as_deref() {
+            let config = super::runtime_output::config_label_by_ref(configs, reference).await;
+            println!(
+                "{}",
+                output::format_kv(
+                    None,
+                    &config.rows(["active config", "subscription", "config ref"]),
+                    output::color_enabled(),
+                )
+            );
+        }
     }
     Ok(())
 }
@@ -440,7 +452,7 @@ async fn split_add_command(
             Ok(())
         })
         .await?;
-    print_tun_outcome(&outcome, args.json)
+    print_tun_outcome(&context.services().configs, outcome, args.json).await
 }
 
 async fn split_remove_command(
@@ -470,7 +482,7 @@ async fn split_remove_command(
             Ok(())
         })
         .await?;
-    print_tun_outcome(&outcome, args.json)
+    print_tun_outcome(&context.services().configs, outcome, args.json).await
 }
 
 async fn split_clear_command(
@@ -491,7 +503,7 @@ async fn split_clear_command(
             Ok(())
         })
         .await?;
-    print_tun_outcome(&outcome, args.json)
+    print_tun_outcome(&context.services().configs, outcome, args.json).await
 }
 
 fn split_apps_command(args: &TunSplitAppsArgs) -> crate::app::Result<()> {
@@ -654,6 +666,19 @@ async fn status_command(context: &AppContext, args: &TunStatusArgs) -> crate::ap
         return Ok(());
     }
 
+    let labels = ["active config", "subscription", "config ref"];
+    let [config, subscription, reference] = match state.active_config_ref.as_deref() {
+        Some(reference) => {
+            super::runtime_output::config_label_by_ref(&context.services().configs, reference)
+                .await
+                .rows(labels)
+        }
+        None => [
+            (labels[0], "disconnected".into()),
+            (labels[1], "-".into()),
+            (labels[2], "-".into()),
+        ],
+    };
     let mut rows: Vec<(&str, String)> = vec![
         (
             "engine",
@@ -670,13 +695,9 @@ async fn status_command(context: &AppContext, args: &TunStatusArgs) -> crate::ap
             "active capture",
             if state.active { "yes" } else { "no" }.into(),
         ),
-        (
-            "active config",
-            state
-                .active_config_ref
-                .clone()
-                .unwrap_or_else(|| "disconnected".into()),
-        ),
+        config,
+        subscription,
+        reference,
         (
             "active interface",
             state.interface.clone().unwrap_or_else(|| "none".into()),

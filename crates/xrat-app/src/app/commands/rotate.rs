@@ -1,3 +1,4 @@
+use super::runtime_output;
 use crate::app::commands::output;
 use crate::app::commands::progress::CliProgress;
 use crate::app::commands::resolve::resolve_config_id;
@@ -106,9 +107,12 @@ async fn status(
                     "proxy status response missing payload".to_string(),
                 )
             })?;
-            let active_config_ref = config_ref(context, payload.active_config_id).await?;
+            let configs = &context.services().configs;
+            let active_config_ref =
+                runtime_output::config_label(configs, payload.active_config_id, json).await?;
             let last_candidate_config_ref =
-                config_ref(context, payload.last_candidate_config_id).await?;
+                runtime_output::config_label(configs, payload.last_candidate_config_id, json)
+                    .await?;
             print_status(payload, active_config_ref, last_candidate_config_ref, json)
         }
         Err(err) if ipc::daemon_unreachable(&err) => Err(crate::app::AppError::InvalidArgument(
@@ -120,8 +124,8 @@ async fn status(
 
 pub(super) fn print_status(
     payload: ipc::ProxyStatusPayload,
-    active_config_ref: Option<String>,
-    last_candidate_config_ref: Option<String>,
+    active_config_ref: Option<runtime_output::ConfigLabel>,
+    last_candidate_config_ref: Option<runtime_output::ConfigLabel>,
     json: bool,
 ) -> crate::app::Result<()> {
     if json {
@@ -133,10 +137,10 @@ pub(super) fn print_status(
                 "health_trigger_enabled": payload.health_trigger_enabled,
                 "cooldown_secs": payload.cooldown_secs,
                 "cooldown_active": payload.cooldown_active,
-                "active_config_ref": active_config_ref,
+                "active_config_ref": active_config_ref.map(|config| config.reference),
                 "last_trigger": payload.last_trigger,
                 "last_result": payload.last_result,
-                "last_candidate_config_ref": last_candidate_config_ref,
+                "last_candidate_config_ref": last_candidate_config_ref.map(|config| config.reference),
                 "last_candidate_result": payload.last_candidate_result,
                 "next_timer_epoch_secs": payload.next_timer_epoch_secs,
                 "health_failure_threshold": payload.health_failure_threshold,
@@ -148,6 +152,16 @@ pub(super) fn print_status(
             }))?
         );
     } else {
+        let [active, active_subscription, active_reference] = active_config_ref
+            .unwrap_or_else(|| runtime_output::ConfigLabel::reference_only("-"))
+            .rows(["active config", "active subscription", "active config ref"]);
+        let [candidate, candidate_subscription, candidate_reference] = last_candidate_config_ref
+            .unwrap_or_else(|| runtime_output::ConfigLabel::reference_only("-"))
+            .rows([
+                "candidate config",
+                "candidate subscription",
+                "candidate config ref",
+            ]);
         println!(
             "{}",
             output::format_kv(
@@ -167,10 +181,9 @@ pub(super) fn print_status(
                         "cooldown active",
                         output::bool_label(payload.cooldown_active).to_string(),
                     ),
-                    (
-                        "active config",
-                        active_config_ref.unwrap_or_else(|| "-".to_string()),
-                    ),
+                    active,
+                    active_subscription,
+                    active_reference,
                     (
                         "last trigger",
                         payload
@@ -186,10 +199,9 @@ pub(super) fn print_status(
                             .to_string(),
                     ),
                     ("last result", friendly_result(&payload.last_result)),
-                    (
-                        "candidate config",
-                        last_candidate_config_ref.unwrap_or_else(|| "-".to_string()),
-                    ),
+                    candidate,
+                    candidate_subscription,
+                    candidate_reference,
                     (
                         "candidate result",
                         friendly_result(&payload.last_candidate_result),
@@ -288,10 +300,7 @@ async fn now(
                         "proxy rotate response missing payload".to_string(),
                     )
                 })?;
-                let new_config_ref = config_ref(context, Some(payload.new_config_id))
-                    .await?
-                    .unwrap_or_else(|| "-".to_string());
-                print_rotation_result(payload, new_config_ref);
+                print_rotation_result(&context.services().configs, payload).await;
                 Ok(())
             }
             Err(err) if ipc::daemon_unreachable(&err) => Err(
@@ -304,7 +313,14 @@ async fn now(
     result
 }
 
-pub(super) fn print_rotation_result(payload: ipc::RuntimeReplacePayload, new_config_ref: String) {
+pub(super) async fn print_rotation_result(
+    configs: &crate::app::services::ConfigService,
+    payload: ipc::RuntimeReplacePayload,
+) {
+    let [config, subscription, reference] =
+        runtime_output::config_label_by_id(configs, payload.new_config_id, None)
+            .await
+            .rows(["new config", "subscription", "config ref"]);
     println!(
         "{}",
         output::success("Proxy rotation completed.", output::color_enabled())
@@ -322,7 +338,9 @@ pub(super) fn print_rotation_result(payload: ipc::RuntimeReplacePayload, new_con
                         .map(|id| id.to_string())
                         .unwrap_or_else(|| "-".to_string()),
                 ),
-                ("new config", new_config_ref),
+                config,
+                subscription,
+                reference,
                 ("new session", payload.new_session_id.to_string()),
                 ("new pid", payload.new_pid.to_string()),
             ],
@@ -350,10 +368,8 @@ async fn connect_initial_runtime(
                     "daemon connect response missing payload".to_string(),
                 )
             })?;
-            let new_config_ref = config_ref(context, Some(payload.config_id))
-                .await?
-                .unwrap_or_else(|| payload.config_id.to_string());
             print_rotation_result(
+                &context.services().configs,
                 ipc::RuntimeReplacePayload {
                     trigger: ipc::RotationTrigger::Manual,
                     replaced: false,
@@ -362,8 +378,8 @@ async fn connect_initial_runtime(
                     new_session_id: payload.session_id,
                     new_pid: payload.pid,
                 },
-                new_config_ref,
-            );
+            )
+            .await;
             Ok(())
         }
         Err(err) if ipc::daemon_unreachable(&err) => Err(crate::app::AppError::InvalidArgument(
@@ -519,16 +535,6 @@ fn daemon_unreachable_message(socket_path: &std::path::Path) -> String {
         "daemon is not running. Start it now with `xrat daemon start`, or install it for login startup with `xrat daemon install --start` (socket: {})",
         socket_path.display()
     )
-}
-
-async fn config_ref(
-    context: &AppContext,
-    config_id: Option<ConfigId>,
-) -> crate::app::Result<Option<String>> {
-    let Some(config_id) = config_id else {
-        return Ok(None);
-    };
-    context.services().configs.reference(config_id).await
 }
 
 /// Translate internal scheduler sentinel values into human-readable status text.

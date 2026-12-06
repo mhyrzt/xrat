@@ -273,6 +273,18 @@ impl ConfigService {
         }
     }
 
+    pub(crate) async fn subscription_by_id(
+        &self,
+        id: SubscriptionId,
+    ) -> Result<Option<xrat_db::SubscriptionRecord>> {
+        #[cfg(any(windows, test))]
+        if let Some(client) = &self.machine_client {
+            return client.subscription(&id.to_string()).await.map(Some);
+        }
+
+        Ok(self.repository.get_subscription_by_id(id).await?)
+    }
+
     /// List subscriptions for ref enrichment.
     pub async fn subscriptions(&self) -> Result<Vec<xrat_db::SubscriptionRecord>> {
         #[cfg(any(windows, test))]

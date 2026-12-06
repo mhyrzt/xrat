@@ -1,5 +1,6 @@
 use crate::app::Result;
-use crate::app::commands::{connect, disconnect, progress::CliProgress, status};
+use crate::app::commands::{connect, disconnect, progress::CliProgress, runtime_output, status};
+use crate::app::services::ConfigService;
 use crate::app::services::machine_service::{GatewayPayload, GatewayRequestKind, MachineClient};
 use crate::app::services::runtime_control::{MachineRuntimeControl, RuntimeControl};
 use crate::cli::{ConnectArgs, DisconnectArgs, StatusArgs};
@@ -28,7 +29,13 @@ pub(super) async fn connect(client: &MachineClient, args: &ConnectArgs) -> Resul
     let progress = CliProgress::spinner(!args.json, format!("connecting config {id}"));
     let result = control.connect(id).await;
     progress.finish_and_clear();
-    connect::print_outcome(result?, args.json, "machine service")
+    connect::print_outcome(
+        &ConfigService::for_machine(client.clone()),
+        result?,
+        args.json,
+        "machine service",
+    )
+    .await
 }
 
 pub(super) async fn disconnect(client: &MachineClient, args: &DisconnectArgs) -> Result<()> {
@@ -43,9 +50,8 @@ pub(super) async fn status(client: &MachineClient, args: &StatusArgs) -> Result<
     let GatewayPayload::Status(payload) = client.call(GatewayRequestKind::Status {}).await? else {
         return Err(super::entry::unexpected());
     };
-    let reference = match payload.active_config_id {
-        Some(id) => client.config_reference(id).await?,
-        None => None,
-    };
+    let configs = ConfigService::for_machine(client.clone());
+    let reference =
+        runtime_output::config_label(&configs, payload.active_config_id, args.json).await?;
     status::print_payload(payload, reference, args.json, "machine service")
 }

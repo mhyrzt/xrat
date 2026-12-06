@@ -1,8 +1,9 @@
+use crate::app::commands::tun;
 use crate::app::services::{
+    ConfigService,
     machine_service::{GatewayPayload, GatewayRequestKind, MachineClient},
-    tun_control,
 };
-use crate::app::{AppError, Result, commands::output};
+use crate::app::{AppError, Result};
 use crate::cli::{TunAction, TunArgs};
 pub(super) async fn run(client: &MachineClient, args: &TunArgs) -> Result<()> {
     let enabled = matches!(args.action, TunAction::Enable(_));
@@ -27,13 +28,5 @@ pub(super) async fn run(client: &MachineClient, args: &TunArgs) -> Result<()> {
                 .into(),
         )),
     };
-    if json {
-        println!("{}", serde_json::to_string_pretty(&state)?);
-    } else {
-        println!(
-            "{}",
-            output::success(tun_control::message(&state), output::color_enabled())
-        );
-    }
-    Ok(())
+    tun::print_tun_outcome(&ConfigService::for_machine(client.clone()), state, json).await
 }

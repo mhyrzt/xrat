@@ -1,6 +1,7 @@
-use crate::app::commands::output;
 use crate::app::commands::progress::CliProgress;
+use crate::app::commands::{output, runtime_output};
 use crate::app::context::AppContext;
+use crate::app::services::ConfigService;
 use crate::app::services::runtime_control;
 use crate::cli::ConnectArgs;
 
@@ -11,7 +12,7 @@ pub async fn run(context: &AppContext, args: &ConnectArgs) -> crate::app::Result
     let result = control.connect(config_id).await;
     progress.finish_and_clear();
     let outcome = result?;
-    print_outcome(outcome, args.json, "daemon")
+    print_outcome(&context.services().configs, outcome, args.json, "daemon").await
 }
 
 async fn resolve_target_config_id(
@@ -40,7 +41,8 @@ async fn resolve_target_config_id(
     }
 }
 
-pub(super) fn print_outcome(
+pub(super) async fn print_outcome(
+    configs: &ConfigService,
     outcome: crate::app::services::runtime_control::RuntimeConnectOutcome,
     json: bool,
     owner: &str,
@@ -56,18 +58,23 @@ pub(super) fn print_outcome(
             }))?
         );
     } else {
+        let id = outcome.config_id.to_string();
+        let [config, subscription, reference] =
+            runtime_output::config_label_by_id(configs, outcome.config_id, Some(&id))
+                .await
+                .rows(["config", "subscription", "config id"]);
         println!(
             "{}",
-            output::success(
-                format!("Connected config {} via {owner}.", outcome.config_id),
-                output::color_enabled()
-            )
+            output::success(format!("Connected via {owner}."), output::color_enabled())
         );
         println!(
             "{}",
             output::format_kv(
                 None,
                 &[
+                    config,
+                    subscription,
+                    reference,
                     ("session", outcome.session_id.to_string()),
                     ("pid", outcome.pid.to_string()),
                 ],

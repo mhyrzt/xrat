@@ -43,7 +43,7 @@ xrat connect a1b2c3d4 --json
 4. Spawns the proxy process
 5. Waits for the SOCKS port to become ready
 6. Persists a `runtime_sessions` record with status `running`
-7. Prints connection details
+7. Prints the config ID, name, subscription, and session details
 
 If the daemon is not running, start it first:
 
@@ -137,7 +137,7 @@ xrat status --json
 Displays:
 
 - **Session state**: `starting`, `running`, `stopping`, `stopped`, `failed`
-- **Config details**: protocol, address, port, name
+- **Active config**: config reference, name, and subscription
 - **Process info**: PID, liveness check
 - **Inbound health**: TCP reachability of SOCKS, HTTP, Shadowsocks ports
 - **Uptime**: time since session started
