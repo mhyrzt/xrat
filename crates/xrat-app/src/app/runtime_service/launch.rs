@@ -228,7 +228,7 @@ impl<'a> RuntimeService<'a> {
                 );
             }
         }
-        apply_xray_routing_options(&mut gen_options, &self.context.app_config.routing);
+        apply_xray_routing_options(&mut gen_options, &self.context.app_config.routing)?;
         if gen_options.bind_address.is_some() {
             tracing::warn!(
                 "[runtime.network].bind_address is set but the Xray engine cannot bind a source address; ignoring it"
@@ -474,7 +474,7 @@ impl<'a> RuntimeService<'a> {
         } else {
             None
         };
-        let routing = build_singbox_routing_options(&self.context.app_config.routing);
+        let routing = build_singbox_routing_options(&self.context.app_config.routing)?;
         let dns = build_singbox_dns_options(&self.context.app_config.dns)?;
         let mut config = generate_singbox_runtime_config_with_dns(
             node,

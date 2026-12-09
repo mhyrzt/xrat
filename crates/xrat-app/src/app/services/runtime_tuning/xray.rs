@@ -218,12 +218,22 @@ pub(crate) fn apply_xray_dns_options(
     Ok(())
 }
 
-pub(crate) fn apply_xray_routing_options(options: &mut XrayGenOptions, routing: &RoutingSettings) {
+pub(crate) fn apply_xray_routing_options(
+    options: &mut XrayGenOptions,
+    routing: &RoutingSettings,
+) -> crate::app::Result<()> {
+    let effective = routing
+        .effective()
+        .map_err(crate::app::AppError::InvalidArgument)?;
     options.routing = Some(XrayRoutingOptions {
-        domain_strategy: routing.domain_strategy.clone(),
-        direct: xray_route_list(&routing.direct),
-        block: xray_route_list(&routing.block),
+        domain_strategy: effective.domain_strategy.to_string(),
+        route_order: effective.route_order.map(str::to_string),
+        global_proxy: effective.global_proxy,
+        direct: xray_route_list(effective.direct),
+        block: xray_route_list(effective.block),
+        proxy: xray_route_list(effective.proxy),
     });
+    Ok(())
 }
 
 fn xray_route_list(routes: &RouteList) -> XrayRouteList {

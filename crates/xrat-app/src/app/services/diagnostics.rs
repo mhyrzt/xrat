@@ -146,7 +146,8 @@ impl DiagnosticsService {
         match request {
             DiagnosticsRequest::Pac {} => {
                 let rules =
-                    super::proxy_pac::PacRules::from_routing(&self.context.app_config.routing);
+                    super::proxy_pac::PacRules::try_from_routing(&self.context.app_config.routing)
+                        .map_err(AppError::InvalidArgument)?;
                 let pac = super::proxy_pac::active_pac(&self.context.db, &rules).await?;
                 if pac.len() > MAX_LOG_BYTES as usize {
                     return Err(invalid("machine PAC exceeds response limit"));

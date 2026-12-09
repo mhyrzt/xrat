@@ -19,6 +19,7 @@ mod proxy;
 mod purge;
 mod root;
 mod rotate;
+mod routing;
 mod scan;
 mod serve;
 mod setup;
@@ -73,6 +74,10 @@ pub use purge::PurgeArgs;
 pub use root::{Cli, ExecutionProfile};
 pub use rotate::{
     RotateAction, RotateArgs, RotateDisableArgs, RotateEnableArgs, RotateNowArgs, RotateStatusArgs,
+};
+pub use routing::{
+    RoutingArgs, RoutingCommand, RoutingDeleteArgs, RoutingExportArgs, RoutingImportArgs,
+    RoutingListArgs, RoutingShowArgs, RoutingUseArgs,
 };
 pub use scan::ScanArgs;
 pub use serve::{HashPasswordArgs, ServeArgs, WebUiArgs};

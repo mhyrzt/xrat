@@ -24,21 +24,22 @@ enum Frontend {
 }
 
 impl ProxyService {
-    pub fn from_context(context: &AppContext) -> Self {
+    pub fn from_context(context: &AppContext) -> Result<Self> {
         #[cfg(any(windows, test))]
         if let Some(client) = &context.machine_client {
-            return Self {
+            return Ok(Self {
                 backend: Backend::Machine(client.clone()),
                 frontend: Frontend::Settings(Box::new(context.app_config.server.clone())),
-            };
+            });
         }
-        Self {
+        Ok(Self {
             backend: Backend::Local {
                 db: context.db.clone(),
-                rules: PacRules::from_routing(&context.app_config.routing),
+                rules: PacRules::try_from_routing(&context.app_config.routing)
+                    .map_err(crate::app::AppError::InvalidArgument)?,
             },
             frontend: Frontend::Settings(Box::new(context.app_config.server.clone())),
-        }
+        })
     }
 
     #[cfg(windows)]

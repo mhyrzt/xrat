@@ -453,7 +453,10 @@ Routing configuration.
 
 ```toml
 [routing]
+active_profile = "Direct Russia" # optional name from [[routing.profiles]]
 domain_strategy = "IPIfNonMatch" # "AsIs" | "IPIfNonMatch" | "IPOnDemand"
+route_order = "block-proxy-direct"
+global_proxy = true
 
 [routing.direct]
 domain = []
@@ -466,24 +469,54 @@ domain = []
 ip = []
 geosite = []
 geoip = []
+
+[routing.proxy]
+domain = []
+ip = []
+geosite = []
+geoip = []
+
+[[routing.profiles]]
+name = "Direct Russia"
+domain_strategy = "IPIfNonMatch"
+route_order = "block-proxy-direct"
+global_proxy = true
+
+[routing.profiles.direct]
+domain = ["domain:ru"]
+ip = ["127.0.0.0/8"]
+geosite = ["category-ru"]
+geoip = ["ru"]
 ```
 
-| Field              | Type     | Default        | Description                                   |
-| ------------------ | -------- | -------------- | --------------------------------------------- |
-| `domain_strategy`  | enum     | `IPIfNonMatch` | Xray/V2Ray domain resolution strategy         |
-| `[direct].domain`  | string[] | `[]`           | Domains routed without the proxy              |
-| `[direct].ip`      | string[] | `[]`           | IP addresses/CIDRs routed without the proxy   |
-| `[direct].geosite` | string[] | `[]`           | Xray/V2Ray geosite categories routed directly |
-| `[direct].geoip`   | string[] | `[]`           | Xray/V2Ray GeoIP categories routed directly   |
-| `[block].domain`   | string[] | `[]`           | Domains rejected by the runtime               |
-| `[block].ip`       | string[] | `[]`           | IP addresses/CIDRs rejected by the runtime    |
-| `[block].geosite`  | string[] | `[]`           | Xray/V2Ray geosite categories rejected        |
-| `[block].geoip`    | string[] | `[]`           | Xray/V2Ray GeoIP categories rejected          |
+| Field              | Type     | Default        | Description                                                         |
+| ------------------ | -------- | -------------- | ------------------------------------------------------------------- |
+| `active_profile`   | string   | unset          | Name of an entry in `[[routing.profiles]]` overriding inline rules  |
+| `domain_strategy`  | enum     | `IPIfNonMatch` | Xray/V2Ray domain resolution strategy                               |
+| `route_order`      | string   | unset          | Evaluation order of `direct`, `block`, and `proxy` groups           |
+| `global_proxy`     | bool     | `true`         | Route unmatched traffic via `proxy` (`true`) or `direct` (`false`)  |
+| `[direct].domain`  | string[] | `[]`           | Domains routed without the proxy                                    |
+| `[direct].ip`      | string[] | `[]`           | IP addresses/CIDRs routed without the proxy                         |
+| `[direct].geosite` | string[] | `[]`           | Xray/V2Ray geosite categories routed directly                       |
+| `[direct].geoip`   | string[] | `[]`           | Xray/V2Ray GeoIP categories routed directly                         |
+| `[block].domain`   | string[] | `[]`           | Domains rejected by the runtime                                     |
+| `[block].ip`       | string[] | `[]`           | IP addresses/CIDRs rejected by the runtime                          |
+| `[block].geosite`  | string[] | `[]`           | Xray/V2Ray geosite categories rejected                              |
+| `[block].geoip`    | string[] | `[]`           | Xray/V2Ray GeoIP categories rejected                                |
+| `[proxy].domain`   | string[] | `[]`           | Domains explicitly routed through the proxy                         |
+| `[proxy].ip`       | string[] | `[]`           | IP addresses/CIDRs explicitly routed through the proxy              |
+| `[proxy].geosite`  | string[] | `[]`           | Xray/V2Ray geosite categories routed through the proxy              |
+| `[proxy].geoip`    | string[] | `[]`           | Xray/V2Ray GeoIP categories routed through the proxy                |
+| `[[profiles]]`     | table[]  | `[]`           | Named routing profiles with the same rule schema as inline `[routing]` |
 
-These rules apply to managed sessions started by `connect`, rotation, or the
-daemon. Probe and test configs remain proxy-only. Xray/V2Ray receives separate
-domain and IP rules, followed by `freedom` and `blackhole` outbounds as needed.
-Direct rules precede block rules, so direct wins when both lists match.
+When `active_profile` is set, managed sessions and PAC resolve rules from the
+matching `[[routing.profiles]]` entry without altering inline `[routing]` rules
+(`xrat routing clear` restores inline rules). These rules apply to managed
+sessions started by `connect`, rotation, or the daemon. Probe and test configs
+remain proxy-only. Xray/V2Ray receives separate domain and IP rules in
+`route_order` (default: `direct`, `block`, `proxy`), followed by `freedom` and
+`blackhole` outbounds as needed. When `global_proxy` is `false`, unmatched
+traffic falls back to `direct`.
 
 For sing-box, `domain` supports bare keyword rules and the `full:`, `domain:`,
 `keyword:`, and `regexp:` forms; `ip` supports addresses and CIDRs. sing-box

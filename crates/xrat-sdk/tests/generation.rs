@@ -65,6 +65,7 @@ fn engine_options_are_available_without_internal_crate_imports() {
                 ..Default::default()
             },
             block: Default::default(),
+            ..Default::default()
         }),
         ..Default::default()
     };

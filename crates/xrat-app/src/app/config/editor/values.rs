@@ -14,7 +14,12 @@ const NUMERIC_LIST_PATHS: &[&str] = &[
     "runtime.fragment.interval",
     "testing.real_delay.accepted_status_codes",
 ];
-pub(super) const OPTIONAL_TEXT_PATHS: &[&str] = &["gateway.interface", "gateway.lan_subnet"];
+pub(super) const OPTIONAL_TEXT_PATHS: &[&str] = &[
+    "gateway.interface",
+    "gateway.lan_subnet",
+    "routing.active_profile",
+    "routing.route_order",
+];
 pub(super) const CLEARABLE_LIST_PATH: &str = "gateway.local_subnets";
 const OPTIONAL_LIST_PATHS: &[&str] = &[
     "testing.real_delay.accepted_status_codes",
@@ -67,7 +72,12 @@ pub(crate) fn flatten_settings(
         let default_value = defaults.get(key).unwrap_or(&serde_json::Value::Null);
         if matches!(
             path.as_str(),
-            "dns.resolvers" | "dns.rules" | "dns.outbound.rules" | "tui.themes" | "server.web"
+            "dns.resolvers"
+                | "dns.rules"
+                | "dns.outbound.rules"
+                | "routing.profiles"
+                | "tui.themes"
+                | "server.web"
         ) {
             continue;
         }

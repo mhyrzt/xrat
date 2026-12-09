@@ -28,10 +28,25 @@ pub struct SingboxDnsConfig {
     pub reverse_mapping: Option<bool>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct SingboxRoutingOptions {
+    pub route_order: Option<String>,
+    pub global_proxy: bool,
     pub direct: SingboxRouteList,
     pub block: SingboxRouteList,
+    pub proxy: SingboxRouteList,
+}
+
+impl Default for SingboxRoutingOptions {
+    fn default() -> Self {
+        Self {
+            route_order: None,
+            global_proxy: true,
+            direct: SingboxRouteList::default(),
+            block: SingboxRouteList::default(),
+            proxy: SingboxRouteList::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -565,30 +580,89 @@ pub(super) fn build_route(
     let mut rules = Vec::new();
     let mut rule_sets = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
-    append_route_rules(
-        &mut rules,
-        &mut rule_sets,
-        &mut seen,
-        &routing.direct,
-        "direct",
-        "routing.direct",
-    )?;
-    append_route_rules(
-        &mut rules,
-        &mut rule_sets,
-        &mut seen,
-        &routing.block,
-        "block",
-        "routing.block",
-    )?;
-    if rules.is_empty() {
+    let mut emitted = [false; 3]; // 0 = direct, 1 = block, 2 = proxy
+    if let Some(order) = routing.route_order.as_deref() {
+        for part in order.split('-').map(str::trim) {
+            match part {
+                "direct" if !emitted[0] => {
+                    append_route_rules(
+                        &mut rules,
+                        &mut rule_sets,
+                        &mut seen,
+                        &routing.direct,
+                        "direct",
+                        "routing.direct",
+                    )?;
+                    emitted[0] = true;
+                }
+                "block" if !emitted[1] => {
+                    append_route_rules(
+                        &mut rules,
+                        &mut rule_sets,
+                        &mut seen,
+                        &routing.block,
+                        "block",
+                        "routing.block",
+                    )?;
+                    emitted[1] = true;
+                }
+                "proxy" if !emitted[2] => {
+                    append_route_rules(
+                        &mut rules,
+                        &mut rule_sets,
+                        &mut seen,
+                        &routing.proxy,
+                        "proxy",
+                        "routing.proxy",
+                    )?;
+                    emitted[2] = true;
+                }
+                _ => {}
+            }
+        }
+    }
+    if !emitted[0] {
+        append_route_rules(
+            &mut rules,
+            &mut rule_sets,
+            &mut seen,
+            &routing.direct,
+            "direct",
+            "routing.direct",
+        )?;
+    }
+    if !emitted[1] {
+        append_route_rules(
+            &mut rules,
+            &mut rule_sets,
+            &mut seen,
+            &routing.block,
+            "block",
+            "routing.block",
+        )?;
+    }
+    if !emitted[2] {
+        append_route_rules(
+            &mut rules,
+            &mut rule_sets,
+            &mut seen,
+            &routing.proxy,
+            "proxy",
+            "routing.proxy",
+        )?;
+    }
+    if rules.is_empty() && routing.global_proxy {
         return Ok(None);
     }
 
     Ok(Some(SingboxRoute {
         rules,
         rule_set: rule_sets,
-        final_outbound: "proxy".to_string(),
+        final_outbound: if routing.global_proxy {
+            "proxy".to_string()
+        } else {
+            "direct".to_string()
+        },
         default_domain_resolver: None,
         auto_detect_interface: None,
     }))

@@ -18,13 +18,19 @@ pub struct PacRules {
 }
 
 impl PacRules {
+    pub fn try_from_routing(routing: &RoutingSettings) -> Result<Self, String> {
+        let effective = routing.effective()?;
+        Ok(Self {
+            direct_domains: effective.direct.domain.clone(),
+            direct_cidrs: effective.direct.ip.clone(),
+            block_domains: effective.block.domain.clone(),
+            block_cidrs: effective.block.ip.clone(),
+        })
+    }
+
+    #[cfg(test)]
     pub fn from_routing(routing: &RoutingSettings) -> Self {
-        Self {
-            direct_domains: routing.direct.domain.clone(),
-            direct_cidrs: routing.direct.ip.clone(),
-            block_domains: routing.block.domain.clone(),
-            block_cidrs: routing.block.ip.clone(),
-        }
+        Self::try_from_routing(routing).expect("test routing settings should be valid")
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -32,5 +38,49 @@ impl PacRules {
             && self.direct_cidrs.is_empty()
             && self.block_domains.is_empty()
             && self.block_cidrs.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::config::{RouteList, RoutingProfile};
+
+    #[test]
+    fn try_from_routing_uses_active_profile_and_rejects_missing() {
+        let mut settings = RoutingSettings {
+            active_profile: Some("DirectRu".to_string()),
+            direct: RouteList {
+                domain: vec!["domain:inline.example".to_string()],
+                ..Default::default()
+            },
+            profiles: vec![RoutingProfile {
+                name: "DirectRu".to_string(),
+                direct: RouteList {
+                    domain: vec!["domain:ru".to_string()],
+                    ip: vec!["10.0.0.0/8".to_string()],
+                    ..Default::default()
+                },
+                block: RouteList {
+                    domain: vec!["domain:ads.example".to_string()],
+                    ..Default::default()
+                },
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+
+        let pac = PacRules::try_from_routing(&settings).expect("active profile should build PAC");
+        assert_eq!(pac.direct_domains, vec!["domain:ru"]);
+        assert_eq!(pac.direct_cidrs, vec!["10.0.0.0/8"]);
+        assert_eq!(pac.block_domains, vec!["domain:ads.example"]);
+
+        settings.active_profile = None;
+        let inline_pac =
+            PacRules::try_from_routing(&settings).expect("inline rules should build PAC");
+        assert_eq!(inline_pac.direct_domains, vec!["domain:inline.example"]);
+
+        settings.active_profile = Some("Missing".to_string());
+        assert!(PacRules::try_from_routing(&settings).is_err());
     }
 }

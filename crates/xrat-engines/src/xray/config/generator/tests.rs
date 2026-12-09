@@ -579,6 +579,7 @@ fn managed_runtime_emits_ordered_routing_rules_and_outbounds() {
                 geosite: vec!["category-ads-all".to_string()],
                 geoip: vec!["cn".to_string()],
             },
+            ..Default::default()
         }),
         ..Default::default()
     };
@@ -644,6 +645,7 @@ fn probes_ignore_managed_runtime_routing() {
                 ..Default::default()
             },
             block: XrayRouteList::default(),
+            ..Default::default()
         }),
         ..Default::default()
     };
@@ -665,6 +667,7 @@ fn stats_api_rule_precedes_user_routing_rules() {
                 ..Default::default()
             },
             block: XrayRouteList::default(),
+            ..Default::default()
         }),
         ..Default::default()
     };
@@ -676,6 +679,90 @@ fn stats_api_rule_precedes_user_routing_rules() {
     let value = serde_json::to_value(config).unwrap();
     assert_eq!(value["routing"]["rules"][0]["outboundTag"], "api");
     assert_eq!(value["routing"]["rules"][1]["outboundTag"], "direct");
+}
+
+#[test]
+fn xray_routing_honors_route_order_and_global_proxy_false() {
+    let node = vless_tls_node();
+    let options = XrayGenOptions {
+        routing: Some(XrayRoutingOptions {
+            domain_strategy: "IPIfNonMatch".to_string(),
+            route_order: Some("block-proxy-direct".to_string()),
+            global_proxy: false,
+            direct: XrayRouteList {
+                domain: vec!["domain:direct.example".to_string()],
+                ..Default::default()
+            },
+            block: XrayRouteList {
+                domain: vec!["domain:ads.example".to_string()],
+                ..Default::default()
+            },
+            proxy: XrayRouteList {
+                domain: vec!["domain:proxy.example".to_string()],
+                ..Default::default()
+            },
+        }),
+        ..Default::default()
+    };
+
+    let config =
+        generate_runtime_config_for_inbounds_with_options(&node, None, None, &options).unwrap();
+    let value = serde_json::to_value(&config).unwrap();
+    let rules = value["routing"]["rules"].as_array().unwrap();
+    assert_eq!(rules.len(), 4);
+    assert_eq!(rules[0]["outboundTag"], "block");
+    assert_eq!(rules[1]["outboundTag"], "proxy");
+    assert_eq!(rules[2]["outboundTag"], "direct");
+    assert_eq!(rules[3]["outboundTag"], "direct");
+    assert_eq!(rules[3]["port"], "0-65535");
+}
+
+#[test]
+fn tun_split_routing_precedes_global_proxy_false_fallback() {
+    let node = vless_tls_node();
+    let options = XrayGenOptions {
+        routing: Some(XrayRoutingOptions {
+            domain_strategy: "IPIfNonMatch".to_string(),
+            global_proxy: false,
+            proxy: XrayRouteList {
+                domain: vec!["domain:proxy.example".to_string()],
+                ..Default::default()
+            },
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+
+    let mut config =
+        generate_runtime_config_for_inbounds_with_options(&node, None, None, &options).unwrap();
+    crate::xray::enable_tun_split_routing(
+        &mut config,
+        &crate::xray::XrayTunSplitOptions {
+            mode: crate::xray::XrayTunSplitMode::Whitelist,
+            processes: vec!["firefox".to_string()],
+        },
+    );
+
+    let rules = &config.routing.expect("routing").rules;
+    let fallback_pos = rules
+        .iter()
+        .position(|rule| rule.port.as_deref() == Some("0-65535") && rule.outbound_tag == "direct")
+        .expect("global direct fallback must exist");
+    let split_proxy_pos = rules
+        .iter()
+        .position(|rule| {
+            rule.outbound_tag == "proxy"
+                && rule
+                    .process
+                    .as_ref()
+                    .is_some_and(|procs| procs == &vec!["firefox".to_string()])
+        })
+        .expect("whitelist process rule must exist");
+
+    assert!(
+        split_proxy_pos < fallback_pos,
+        "split rules must precede 0-65535 direct fallback"
+    );
 }
 
 #[test]

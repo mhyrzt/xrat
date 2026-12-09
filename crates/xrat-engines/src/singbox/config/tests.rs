@@ -355,6 +355,7 @@ fn generates_ordered_singbox_routing_with_proxy_fallback() {
             ip: vec!["203.0.113.0/24".to_string()],
             ..Default::default()
         },
+        ..Default::default()
     };
 
     let config = generate_singbox_runtime_config(&node, Vec::new(), None, Some(&routing))
@@ -400,6 +401,7 @@ fn generates_remote_rule_sets_for_geosite_and_geoip() {
             geoip: vec!["cn".to_string()],
             ..Default::default()
         },
+        ..Default::default()
     };
 
     let config = generate_singbox_runtime_config(&node, Vec::new(), None, Some(&routing))
@@ -438,6 +440,7 @@ fn rejects_invalid_rule_set_category_names() {
             ..Default::default()
         },
         block: SingboxRouteList::default(),
+        ..Default::default()
     };
 
     let error = generate_singbox_runtime_config(&node, Vec::new(), None, Some(&routing))
@@ -455,6 +458,7 @@ fn rejects_xray_only_singbox_domain_syntax() {
             domain: vec!["ext:custom.dat:ads".to_string()],
             ..Default::default()
         },
+        ..Default::default()
     };
 
     let error = generate_singbox_runtime_config(&node, Vec::new(), None, Some(&routing))
@@ -462,6 +466,36 @@ fn rejects_xray_only_singbox_domain_syntax() {
 
     assert!(error.contains("routing.block.domain"));
     assert!(error.contains("not translatable"));
+}
+
+#[test]
+fn singbox_routing_honors_route_order_and_global_proxy_false() {
+    let node = hy2_node(None);
+    let routing = SingboxRoutingOptions {
+        route_order: Some("block-proxy-direct".to_string()),
+        global_proxy: false,
+        direct: SingboxRouteList {
+            domain: vec!["domain:direct.example".to_string()],
+            ..Default::default()
+        },
+        block: SingboxRouteList {
+            domain: vec!["domain:ads.example".to_string()],
+            ..Default::default()
+        },
+        proxy: SingboxRouteList {
+            domain: vec!["domain:proxy.example".to_string()],
+            ..Default::default()
+        },
+    };
+
+    let config = generate_singbox_runtime_config(&node, Vec::new(), None, Some(&routing))
+        .expect("routing should generate");
+    let value = serde_json::to_value(config).expect("config should serialize");
+
+    assert_eq!(value["route"]["final"], "direct");
+    assert_eq!(value["route"]["rules"][0]["outbound"], "block");
+    assert_eq!(value["route"]["rules"][1]["outbound"], "proxy");
+    assert_eq!(value["route"]["rules"][2]["outbound"], "direct");
 }
 
 #[test]

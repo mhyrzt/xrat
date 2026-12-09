@@ -1,7 +1,7 @@
 use super::*;
 
 pub async fn run(context: &AppContext, args: &ProxyArgs) -> crate::app::Result<()> {
-    run_service(&ProxyService::from_context(context), args).await
+    run_service(&ProxyService::from_context(context)?, args).await
 }
 
 pub(crate) async fn run_service(

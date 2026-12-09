@@ -38,6 +38,7 @@ These flags apply to every command:
 | [`disconnect`](runtime.md#disconnect)     | Stop the active managed proxy runtime                           |
 | [`status`](runtime.md#status)             | Show the managed proxy runtime status                           |
 | [`daemon`](daemon.md)                     | Run or control the daemon supervisor process                    |
+| [`routing`](routing.md)                   | Manage named routing profiles and `happ://` deeplinks           |
 | [`proxy`](proxy.md)                       | Control auto-rotating proxy scheduling via the daemon           |
 | [`mmdb`](mmdb.md)                       | Manage GeoLite2 MMDB assets and inspect GeoIP backend config    |
 | [`serve`](serve.md)                       | Start the local HTTP API server                                 |

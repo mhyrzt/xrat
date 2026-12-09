@@ -26,6 +26,7 @@ xrat automatically detects the input format:
 | Format                  | Detection                                             |
 | ----------------------- | ----------------------------------------------------- |
 | **Subscription URL**    | Starts with `http://` or `https://`                   |
+| **Happ routing link**   | Starts with `happ://routing/`                         |
 | **Local file**          | Path to an existing file on disk                      |
 | **Single share link**   | Single line starting with a supported protocol scheme |
 | **Base64 subscription** | Multi-line or single-line base64-encoded text         |

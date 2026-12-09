@@ -224,6 +224,7 @@ pub fn matrix() -> Vec<(String, SingboxConfig)> {
             geoip: vec!["cn".into()],
             ..Default::default()
         },
+        ..Default::default()
     };
     for (name, node) in nodes() {
         if node.protocol == Protocol::Ss

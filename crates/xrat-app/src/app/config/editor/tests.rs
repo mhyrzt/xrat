@@ -212,6 +212,53 @@ fn saves_routing_and_dns_without_touching_dynamic_hosts() {
 }
 
 #[test]
+fn routing_route_order_can_be_set_and_cleared() {
+    let (root, mut session) = session("");
+    session
+        .set_value("routing.route_order", "block-proxy-direct")
+        .expect("set route_order");
+    let saved = session.save().expect("save route_order");
+    assert_eq!(
+        saved.config.routing.route_order.as_deref(),
+        Some("block-proxy-direct")
+    );
+    let raw = fs::read_to_string(root.path().join("config.toml")).unwrap();
+    assert!(raw.contains("route_order = \"block-proxy-direct\""));
+
+    session
+        .set_value("routing.route_order", "")
+        .expect("clear route_order");
+    let cleared = session.save().expect("save cleared route_order");
+    assert_eq!(cleared.config.routing.route_order, None);
+    let raw = fs::read_to_string(root.path().join("config.toml")).unwrap();
+    assert!(!raw.contains("route_order"));
+}
+
+#[test]
+fn routing_active_profile_can_be_set_and_cleared() {
+    let profile_toml = "[[routing.profiles]]\nname = \"Bypass\"\n";
+    let (root, mut session) = session(profile_toml);
+    session
+        .set_value("routing.active_profile", "Bypass")
+        .expect("set active_profile");
+    let saved = session.save().expect("save active_profile");
+    assert_eq!(
+        saved.config.routing.active_profile.as_deref(),
+        Some("Bypass")
+    );
+    let raw = fs::read_to_string(root.path().join("config.toml")).unwrap();
+    assert!(raw.contains("active_profile = \"Bypass\""));
+
+    session
+        .set_value("routing.active_profile", "")
+        .expect("clear active_profile");
+    let cleared = session.save().expect("save cleared active_profile");
+    assert_eq!(cleared.config.routing.active_profile, None);
+    let raw = fs::read_to_string(root.path().join("config.toml")).unwrap();
+    assert!(!raw.contains("active_profile"));
+}
+
+#[test]
 fn saves_only_changed_key_and_preserves_comments() {
     let (root, mut session) = session("# keep me\n[runtime.socks]\nport = 18200\n");
     let setting = session

@@ -63,20 +63,104 @@ pub(crate) fn validate_gateway(
 }
 
 pub(crate) fn validate_routing(routing: &RoutingSettings, errors: &mut Vec<Diagnostic>) {
-    if !matches!(
-        routing.domain_strategy.as_str(),
-        "AsIs" | "IPIfNonMatch" | "IPOnDemand"
-    ) {
+    validate_routing_fields(
+        "[routing]",
+        "[routing",
+        &routing.domain_strategy,
+        routing.route_order.as_deref(),
+        &routing.direct,
+        &routing.block,
+        &routing.proxy,
+        errors,
+    );
+
+    let mut seen_names = std::collections::HashSet::new();
+    for (index, profile) in routing.profiles.iter().enumerate() {
+        let table_prefix = format!("[routing.profiles[{index}]]");
+        let subtable_prefix = format!("[routing.profiles[{index}]");
+        if profile.name.trim().is_empty() {
+            errors.push(Diagnostic::new(
+                format!("{table_prefix}.name"),
+                "routing profile name cannot be empty",
+                "Each [[routing.profiles]] entry requires a unique non-empty name.",
+                "set a non-empty `name` field for this routing profile.",
+            ));
+        } else if !seen_names.insert(profile.name.as_str()) {
+            errors.push(Diagnostic::new(
+                format!("{table_prefix}.name"),
+                format!("duplicate routing profile name: {}", profile.name),
+                "Routing profile names must be unique within [[routing.profiles]].",
+                "rename or remove the duplicate profile entry.",
+            ));
+        }
+        validate_routing_fields(
+            &table_prefix,
+            &subtable_prefix,
+            &profile.domain_strategy,
+            profile.route_order.as_deref(),
+            &profile.direct,
+            &profile.block,
+            &profile.proxy,
+            errors,
+        );
+    }
+
+    if let Some(active_name) = routing.active_profile.as_deref()
+        && !routing
+            .profiles
+            .iter()
+            .any(|profile| profile.name == active_name)
+    {
         errors.push(Diagnostic::new(
-            "[routing].domain_strategy",
-            format!("unsupported strategy: {}", routing.domain_strategy),
+            "[routing].active_profile",
+            format!("active routing profile '{active_name}' was not found in [[routing.profiles]]"),
+            "active_profile must reference a defined [[routing.profiles]] entry when set.",
+            "select an existing profile name with `xrat routing use <name>` or clear it with `xrat routing clear`.",
+        ));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn validate_routing_fields(
+    table_prefix: &str,
+    subtable_prefix: &str,
+    domain_strategy: &str,
+    route_order: Option<&str>,
+    direct: &RouteList,
+    block: &RouteList,
+    proxy: &RouteList,
+    errors: &mut Vec<Diagnostic>,
+) {
+    if !matches!(domain_strategy, "AsIs" | "IPIfNonMatch" | "IPOnDemand") {
+        errors.push(Diagnostic::new(
+            format!("{table_prefix}.domain_strategy"),
+            format!("unsupported strategy: {domain_strategy}"),
             "Xray and V2Ray accept only their documented routing domain strategies.",
             "use one of: AsIs, IPIfNonMatch, IPOnDemand.",
         ));
     }
 
-    validate_route_list("[routing.direct]", &routing.direct, errors);
-    validate_route_list("[routing.block]", &routing.block, errors);
+    if let Some(order) = route_order {
+        let mut seen = std::collections::HashSet::new();
+        let tokens: Vec<&str> = order.split('-').map(str::trim).collect();
+        let valid = !order.trim().is_empty()
+            && !tokens.is_empty()
+            && tokens
+                .iter()
+                .all(|token| matches!(*token, "direct" | "block" | "proxy") && seen.insert(*token));
+        if !valid {
+            errors.push(Diagnostic::new(
+                format!("{table_prefix}.route_order"),
+                format!("unsupported route order: {order}"),
+                "Routing order must specify unique rule groups from direct, block, and proxy.",
+                "use a hyphen-separated combination like \"block-proxy-direct\" or remove the setting.",
+            ));
+        }
+    }
+
+    validate_route_list(&format!("{subtable_prefix}.direct]"), direct, errors);
+    validate_route_list(&format!("{subtable_prefix}.block]"), block, errors);
+    validate_route_list(&format!("{subtable_prefix}.proxy]"), proxy, errors);
 }
 
 pub(crate) fn validate_route_list(prefix: &str, routes: &RouteList, errors: &mut Vec<Diagnostic>) {

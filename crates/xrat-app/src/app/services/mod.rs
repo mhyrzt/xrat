@@ -13,6 +13,7 @@ pub mod proxy_pac;
 pub(crate) mod release_notes;
 pub mod releases;
 pub mod rotation;
+pub(crate) mod routing_profiles;
 pub mod runtime_control;
 pub(crate) mod runtime_dashboard;
 pub(crate) mod runtime_traffic;
