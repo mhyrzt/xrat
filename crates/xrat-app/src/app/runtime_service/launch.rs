@@ -265,6 +265,11 @@ impl<'a> RuntimeService<'a> {
             crate::app::services::windows_tun::configure_xray_dns(&mut xray_config, &runtime.tun)?;
         }
 
+        crate::app::services::runtime_tuning::apply_xray_sniffing(
+            &mut xray_config,
+            &runtime.sniffing,
+        );
+
         crate::app::services::runtime_tuning::apply_xray_dns_runtime(
             &mut xray_config,
             &self.context.app_config.dns,

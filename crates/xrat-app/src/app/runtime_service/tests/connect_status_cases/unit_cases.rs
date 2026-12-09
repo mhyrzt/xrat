@@ -241,6 +241,72 @@ async fn managed_xray_launch_applies_configured_routing() {
     assert_eq!(value["routing"]["rules"][2]["ip"][0], "203.0.113.0/24");
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn managed_xray_launch_applies_runtime_sniffing_to_traffic_inbounds() {
+    let mut context = test_context().await;
+    context.app_config.runtime.engine = "xray".to_string();
+    context.app_config.runtime.tun.enabled = true;
+    context.app_config.runtime.sniffing.domains_excluded = vec!["internal.example".to_string()];
+    context.runtime_paths.xray_path =
+        write_fake_xray_version(&context, "Xray 26.7.28 (Xray, Penetrates Everything.)");
+    let config = imported_config(&context, test_node()).await;
+
+    let launch = RuntimeService::new(&context)
+        .resolve_launch(&config)
+        .await
+        .expect("xray TUN launch should resolve");
+    let RuntimeLaunchConfig::Xray(xray_config) = launch.config else {
+        panic!("expected an xray runtime config");
+    };
+    let value = serde_json::to_value(xray_config).expect("config should serialize");
+
+    let inbounds = value["inbounds"].as_array().unwrap();
+    let tun = inbounds
+        .iter()
+        .find(|inbound| inbound["tag"] == "tun-in")
+        .expect("tun-in should exist");
+    assert_eq!(tun["sniffing"]["enabled"], true);
+    assert_eq!(
+        tun["sniffing"]["destOverride"],
+        serde_json::json!(["http", "tls", "quic"])
+    );
+    assert_eq!(tun["sniffing"]["routeOnly"], true);
+    assert_eq!(
+        tun["sniffing"]["domainsExcluded"],
+        serde_json::json!(["internal.example"])
+    );
+
+    let socks = inbounds
+        .iter()
+        .find(|inbound| inbound["tag"] == "socks-in")
+        .expect("socks-in should exist");
+    assert_eq!(socks["sniffing"]["enabled"], true);
+
+    let api = inbounds
+        .iter()
+        .find(|inbound| inbound["tag"] == "api")
+        .expect("api should exist");
+    assert!(api.get("sniffing").is_none());
+
+    context.app_config.runtime.sniffing.enabled = false;
+    let disabled_launch = RuntimeService::new(&context)
+        .resolve_launch(&config)
+        .await
+        .expect("xray TUN launch without sniffing should resolve");
+    let RuntimeLaunchConfig::Xray(disabled_config) = disabled_launch.config else {
+        panic!("expected an xray runtime config");
+    };
+    let disabled_value = serde_json::to_value(disabled_config).expect("config should serialize");
+    for inbound in disabled_value["inbounds"].as_array().unwrap() {
+        assert!(
+            inbound.get("sniffing").is_none(),
+            "sniffing must be omitted when disabled for {}",
+            inbound["tag"]
+        );
+    }
+}
+
 #[tokio::test]
 async fn managed_xray_launch_applies_configured_dns() {
     let mut context = test_context().await;
