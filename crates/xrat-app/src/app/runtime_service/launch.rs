@@ -506,6 +506,12 @@ impl<'a> RuntimeService<'a> {
             tun.enabled,
             &self.context.runtime_paths.runtime_dir,
         )?;
+        if let Some(route) = &mut config.route {
+            crate::app::services::runtime_tuning::apply_singbox_sniffing(
+                route,
+                &self.context.app_config.runtime.sniffing,
+            )?;
+        }
         let (ready_host, ready_port) = if let Some((host, port, _)) = socks {
             (connect_host_for_bind_host(host), port)
         } else if let Some((host, port)) = http {

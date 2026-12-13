@@ -262,3 +262,41 @@ fn singbox_route_list(routes: &RouteList) -> SingboxRouteList {
         geoip: routes.geoip.clone(),
     }
 }
+
+pub(crate) fn apply_singbox_sniffing(
+    route: &mut xrat_engines::singbox::SingboxRoute,
+    settings: &crate::app::config::SniffingSettings,
+) -> crate::app::Result<()> {
+    // TUN setup supplies a default sniff action for standalone engine consumers.
+    route.rules.retain(|rule| rule["action"] != "sniff");
+    if !settings.enabled || settings.metadata_only {
+        return Ok(());
+    }
+    if !settings.route_only || !settings.domains_excluded.is_empty() {
+        return Err(AppError::InvalidArgument(
+            "[runtime.sniffing] sing-box requires route_only = true and empty domains_excluded"
+                .into(),
+        ));
+    }
+    if settings.dest_override.is_empty()
+        || settings
+            .dest_override
+            .iter()
+            .any(|protocol| !matches!(protocol.as_str(), "http" | "tls" | "quic"))
+    {
+        return Err(AppError::InvalidArgument(
+            "[runtime.sniffing].dest_override for sing-box requires one or more of http, tls, quic"
+                .into(),
+        ));
+    }
+    let mut rule = json!({"action":"sniff", "sniffer":settings.dest_override});
+    if !settings.ips_excluded.is_empty() {
+        rule["ip_cidr"] = json!(settings.ips_excluded);
+        rule["invert"] = json!(true);
+    }
+    let index = route
+        .rules
+        .partition_point(|rule| rule["action"] == "hijack-dns");
+    route.rules.insert(index, rule);
+    Ok(())
+}
