@@ -265,6 +265,11 @@ impl<'a> RuntimeService<'a> {
             crate::app::services::windows_tun::configure_xray_dns(&mut xray_config, &runtime.tun)?;
         }
 
+        crate::app::services::runtime_tuning::apply_xray_sniffing(
+            &mut xray_config,
+            &runtime.sniffing,
+        );
+
         crate::app::services::runtime_tuning::apply_xray_dns_runtime(
             &mut xray_config,
             &self.context.app_config.dns,
@@ -501,6 +506,12 @@ impl<'a> RuntimeService<'a> {
             tun.enabled,
             &self.context.runtime_paths.runtime_dir,
         )?;
+        if let Some(route) = &mut config.route {
+            crate::app::services::runtime_tuning::apply_singbox_sniffing(
+                route,
+                &self.context.app_config.runtime.sniffing,
+            )?;
+        }
         let (ready_host, ready_port) = if let Some((host, port, _)) = socks {
             (connect_host_for_bind_host(host), port)
         } else if let Some((host, port)) = http {
