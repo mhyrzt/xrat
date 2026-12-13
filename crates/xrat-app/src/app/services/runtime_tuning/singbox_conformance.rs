@@ -127,6 +127,11 @@ fn native_singbox_dns_conformance() {
                         config.enable_tun_route();
                     }
                     apply_singbox_dns_runtime(&mut config, &dns, tun, &directory).unwrap();
+                    apply_singbox_sniffing(
+                        config.route.as_mut().unwrap(),
+                        &SniffingSettings::default(),
+                    )
+                    .unwrap();
                     let json = serde_json::to_string_pretty(&config).unwrap();
                     let path = directory.join(format!("{name}.json"));
                     std::fs::write(&path, &json).unwrap();

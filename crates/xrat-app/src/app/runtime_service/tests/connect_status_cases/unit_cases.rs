@@ -250,7 +250,9 @@ async fn managed_xray_launch_applies_runtime_sniffing_to_traffic_inbounds() {
     context.app_config.runtime.sniffing.domains_excluded = vec!["internal.example".to_string()];
     context.runtime_paths.xray_path =
         write_fake_xray_version(&context, "Xray 26.7.28 (Xray, Penetrates Everything.)");
-    let config = imported_config(&context, test_node()).await;
+    let mut node = test_node();
+    node.address = "203.0.113.1".into();
+    let config = imported_config(&context, node).await;
 
     let launch = RuntimeService::new(&context)
         .resolve_launch(&config)
@@ -381,6 +383,53 @@ async fn configured_singbox_supports_vless_runtime_generation() {
         panic!("expected sing-box config");
     };
     assert_eq!(config.outbounds[0]["type"], "vless");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn managed_singbox_sniffing_respects_runtime_settings() {
+    let mut context = test_context().await;
+    context.app_config.runtime.engine = "sing-box".into();
+    let mut node = test_node();
+    node.address = "203.0.113.1".into();
+    let config = imported_config(&context, node).await;
+    for tun in [false, true] {
+        context.app_config.runtime.tun.enabled = tun;
+        for (enabled, metadata_only) in [(true, false), (false, false), (true, true)] {
+            let settings = &mut context.app_config.runtime.sniffing;
+            settings.enabled = enabled;
+            settings.metadata_only = metadata_only;
+            settings.dest_override = vec!["tls".into()];
+            settings.ips_excluded = vec!["192.0.2.0/24".into()];
+            let launch = RuntimeService::new(&context)
+                .resolve_launch(&config)
+                .await
+                .unwrap();
+            let RuntimeLaunchConfig::Singbox(generated) = launch.config else {
+                panic!("expected sing-box config");
+            };
+            let rules = generated.route.unwrap().rules;
+            let mut sniff = rules.iter().filter(|rule| rule["action"] == "sniff");
+            if enabled && !metadata_only {
+                let rule = sniff.next().unwrap();
+                assert_eq!(
+                    rule,
+                    &serde_json::json!({"action":"sniff","sniffer":["tls"],"ip_cidr":["192.0.2.0/24"],"invert":true})
+                );
+                assert_eq!(
+                    rules.iter().find(|item| item["action"] != "hijack-dns"),
+                    Some(rule)
+                );
+            }
+            assert!(sniff.next().is_none());
+        }
+    }
+    context.app_config.runtime.sniffing.metadata_only = false;
+    context.app_config.runtime.sniffing.route_only = false;
+    assert!(
+        matches!(RuntimeService::new(&context).resolve_launch(&config).await,
+        Err(crate::app::AppError::InvalidArgument(message)) if message.contains("route_only"))
+    );
 }
 
 #[cfg(unix)]
