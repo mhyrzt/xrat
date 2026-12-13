@@ -274,7 +274,12 @@ network = "tcp,udp"
 
 ### [runtime.sniffing]
 
-Traffic sniffing configuration.
+Managed sing-box launches sniff traffic after DNS interception and before routing,
+with or without TUN. Set `enabled = false` or `metadata_only = true` to skip
+payload inspection. With inspection enabled, choose one or more of `http`,
+`tls`, and `quic` in `dest_override`. IP exclusions skip inspection.
+Sing-box requires `route_only = true` and an empty `domains_excluded` because
+it cannot discard a recovered domain selectively after sniffing.
 
 ```toml
 [runtime.sniffing]
