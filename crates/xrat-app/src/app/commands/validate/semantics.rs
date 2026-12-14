@@ -194,6 +194,17 @@ pub(crate) fn validate_app_config(config: &AppConfig) -> Vec<String> {
 
 pub(crate) fn validate_runtime(config: &AppConfig, errors: &mut Vec<Diagnostic>) {
     let runtime = &config.runtime;
+    if runtime.engine == "sing-box"
+        && let Err(error) =
+            crate::app::services::runtime_tuning::validate_singbox_sniffing(&runtime.sniffing)
+    {
+        errors.push(Diagnostic::new(
+            "[runtime.sniffing]",
+            error.to_string(),
+            "sing-box payload sniffing has a limited protocol set.",
+            "Use http, tls or quic, enable route_only and clear domains_excluded.",
+        ));
+    }
     if !matches!(runtime.engine.as_str(), "xray" | "v2ray" | "sing-box") {
         errors.push(Diagnostic::new(
             "[runtime].engine",
