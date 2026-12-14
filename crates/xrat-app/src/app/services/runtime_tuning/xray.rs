@@ -245,3 +245,38 @@ fn xray_route_list(routes: &RouteList) -> XrayRouteList {
         geoip: routes.geoip.clone(),
     }
 }
+
+pub(crate) fn apply_xray_sniffing(
+    config: &mut xrat_engines::xray::XrayConfig,
+    sniffing: &crate::app::config::SniffingSettings,
+) {
+    if !sniffing.enabled {
+        return;
+    }
+
+    let mut object = serde_json::Map::new();
+    object.insert("enabled".to_string(), json!(true));
+    if !sniffing.dest_override.is_empty() {
+        object.insert("destOverride".to_string(), json!(sniffing.dest_override));
+    }
+    object.insert("routeOnly".to_string(), json!(sniffing.route_only));
+    if sniffing.metadata_only {
+        object.insert("metadataOnly".to_string(), json!(true));
+    }
+    if !sniffing.domains_excluded.is_empty() {
+        object.insert(
+            "domainsExcluded".to_string(),
+            json!(sniffing.domains_excluded),
+        );
+    }
+    if !sniffing.ips_excluded.is_empty() {
+        object.insert("ipsExcluded".to_string(), json!(sniffing.ips_excluded));
+    }
+    let payload = Value::Object(object);
+
+    for inbound in &mut config.inbounds {
+        if !matches!(inbound.tag.as_str(), "api" | "xrat-dns-in") {
+            inbound.sniffing = Some(payload.clone());
+        }
+    }
+}
