@@ -38,6 +38,7 @@ fn parses_routing_import() {
         "--name",
         "Custom Profile",
         "--use",
+        "--replace",
         "--format",
         "tsv",
     ]);
@@ -48,6 +49,7 @@ fn parses_routing_import() {
             assert_eq!(args.input, "happ://routing/add/test");
             assert_eq!(args.name.as_deref(), Some("Custom Profile"));
             assert!(args.r#use);
+            assert!(args.replace);
             assert_eq!(args.format, ListFormat::Tsv);
         }
         _ => panic!("expected routing import command"),

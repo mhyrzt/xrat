@@ -149,3 +149,17 @@ fn rejects_empty_profile_name_and_skips_blank_categories() {
     assert_eq!(split.geoip, vec!["ru"]);
     assert!(split.ip.is_empty());
 }
+
+#[test]
+fn rejects_ambiguous_policy_values() {
+    for value in ["-1", "2", "0.5", "null"] {
+        let json = format!(r#"{{"Name":"Policy","GlobalProxy":{value}}}"#);
+        assert!(serde_json::from_str::<HappRoutingPayload>(&json).is_err());
+    }
+    assert!(
+        serde_json::from_str::<HappRoutingPayload>(
+            r#"{"Name":"Policy","ProxySite":["example.org"]}"#
+        )
+        .is_err()
+    );
+}

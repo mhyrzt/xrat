@@ -6,9 +6,14 @@ use crate::app::services::routing_profiles;
 use crate::cli::{ListFormat, RoutingImportArgs};
 
 pub async fn run(context: &AppContext, args: &RoutingImportArgs) -> crate::app::Result<()> {
-    let imported =
-        routing_profiles::import_input(context, &args.input, args.name.as_deref(), args.r#use)
-            .await?;
+    let imported = routing_profiles::import_input(
+        context,
+        &args.input,
+        args.name.as_deref(),
+        args.r#use,
+        args.replace,
+    )
+    .await?;
 
     print_imported_profile(&imported.profile, imported.is_active, args.format)
 }
@@ -30,7 +35,10 @@ pub(crate) fn print_imported_profile(
         }
         ListFormat::Table => {
             let message = if is_active {
-                format!("Imported and activated routing profile '{}'.", profile.name)
+                format!(
+                    "Saved active routing profile '{}'. Reconnect or restart the daemon to apply changes to a running session.",
+                    profile.name
+                )
             } else {
                 format!("Imported routing profile '{}'.", profile.name)
             };

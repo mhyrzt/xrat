@@ -67,6 +67,12 @@ pub struct RoutingImportArgs {
     pub r#use: bool,
 
     #[arg(
+        long,
+        help = "Replace a saved profile with the same name, including an active profile."
+    )]
+    pub replace: bool,
+
+    #[arg(
         short = 'f',
         long = "format",
         default_value = "table",

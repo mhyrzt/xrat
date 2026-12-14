@@ -9,6 +9,7 @@ pub async fn run(context: &AppContext, args: &crate::cli::ImportArgs) -> crate::
             &args.input,
             args.name.as_deref(),
             false,
+            false,
         )
         .await?;
         return crate::app::commands::routing::import::print_imported_profile(
