@@ -421,3 +421,45 @@ fn settings_search_esc_clears_active_query_before_closing_modal() {
     app.apply(TuiAction::Back);
     assert!(app.settings_modal.is_none());
 }
+
+#[test]
+fn settings_import_and_switch_routing_profile() {
+    let _guard = crate::tui::theme::lock_test_theme();
+    let (_root, mut app) = app_with_settings("");
+    focus_setting(&mut app, "routing.profiles.import");
+    app.apply(TuiAction::SettingsSubmit);
+    app.append_settings_text(r#"{"Name":"Home","GlobalProxy":false}"#);
+    assert!(app.prepare_settings_save());
+    app.settings_modal.as_mut().unwrap().session.save().unwrap();
+    focus_setting(&mut app, "routing.active_profile");
+    app.apply(TuiAction::SettingsSubmit);
+    let config = app
+        .settings_modal
+        .as_mut()
+        .unwrap()
+        .session
+        .save()
+        .unwrap()
+        .config;
+    assert_eq!(config.routing.active_profile.as_deref(), Some("Home"));
+    assert!(!config.routing.effective().unwrap().global_proxy);
+}
+
+#[test]
+fn singbox_constraints_follow_unsaved_engine_settings() {
+    let _guard = crate::tui::theme::lock_test_theme();
+    let (_root, mut app) = app_with_settings("[runtime]\nengine='sing-box'\n");
+    focus_setting(&mut app, "runtime.sniffing.route_only");
+    app.apply(TuiAction::SettingsSubmit);
+    let modal = app.settings_modal.as_ref().unwrap();
+    assert!(!modal.session.is_dirty());
+    assert!(modal.notice.as_ref().unwrap().contains("route-only"));
+    focus_setting(&mut app, "runtime.sniffing.domains_excluded");
+    app.apply(TuiAction::SettingsSubmit);
+    assert!(app.settings_modal.as_ref().unwrap().editing.is_none());
+    focus_setting(&mut app, "runtime.engine");
+    app.apply(TuiAction::SettingsSubmit);
+    focus_setting(&mut app, "runtime.sniffing.domains_excluded");
+    app.apply(TuiAction::SettingsSubmit);
+    assert!(app.settings_modal.as_ref().unwrap().editing.is_some());
+}

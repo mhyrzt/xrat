@@ -272,14 +272,15 @@ pub(crate) fn enum_options(path: &str) -> Option<&'static [&'static str]> {
 pub(crate) fn setting_effect(path: &str) -> SettingEffect {
     if path.starts_with("gateway.") {
         SettingEffect::GatewayInstall
-    } else if path.starts_with("runtime.rotation.")
+    } else if path.starts_with("routing.")
+        || path.starts_with("runtime.sniffing.")
+        || path.starts_with("runtime.rotation.")
         || path.starts_with("subscriptions.")
         || path.starts_with("server.")
         || path == "runtime.restore_connection_on_start"
     {
         SettingEffect::DaemonRestart
     } else if (path.starts_with("runtime.") && path != "runtime.replace_active_session")
-        || path.starts_with("routing.")
         || path.starts_with("dns.")
     {
         SettingEffect::RuntimeRestart
@@ -329,8 +330,11 @@ pub(crate) fn setting_item(setting: &EditableSetting) -> Result<Item, String> {
 }
 
 pub(crate) fn set_path(document: &mut DocumentMut, path: &str, item: Item) {
+    set_table_path(document.as_table_mut(), path, item);
+}
+
+pub(super) fn set_table_path(mut table: &mut Table, path: &str, item: Item) {
     let parts: Vec<&str> = path.split('.').collect();
-    let mut table = document.as_table_mut();
     for part in &parts[..parts.len() - 1] {
         if !table.contains_key(part) || !table[*part].is_table() {
             table.insert(part, Item::Table(Table::new()));

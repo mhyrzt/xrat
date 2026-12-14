@@ -91,18 +91,31 @@ pub(super) fn preflight_runtime_with_spawner(
     runtime_dir: &std::path::Path,
     spawner: std::sync::Arc<dyn xrat_support::process::ProcessSpawner>,
 ) -> crate::app::Result<()> {
-    if matches!(launch.validator, RuntimeValidator::Singbox) {
-        xrat_engines::singbox::ensure_supported_binary_with_spawner(
-            &launch.binary_path,
-            spawner.clone(),
-        )?;
+    validate_native_config(
+        &launch.config,
+        &launch.binary_path,
+        launch.validator,
+        runtime_dir,
+        spawner,
+    )
+}
+
+pub(super) fn validate_native_config(
+    config: &RuntimeLaunchConfig,
+    binary_path: &std::path::Path,
+    validator: RuntimeValidator,
+    runtime_dir: &std::path::Path,
+    spawner: std::sync::Arc<dyn xrat_support::process::ProcessSpawner>,
+) -> crate::app::Result<()> {
+    if matches!(validator, RuntimeValidator::Singbox) {
+        xrat_engines::singbox::ensure_supported_binary_with_spawner(binary_path, spawner.clone())?;
     }
     std::fs::create_dir_all(runtime_dir)?;
     let mut temporary = tempfile::Builder::new()
         .prefix(".xrat-preflight-")
         .suffix(".json")
         .tempfile_in(runtime_dir)?;
-    match &launch.config {
+    match config {
         RuntimeLaunchConfig::RawXray(document) => temporary.write_all(document.as_bytes())?,
         RuntimeLaunchConfig::Xray(config) => {
             temporary.write_all(serde_json::to_string_pretty(config)?.as_bytes())?;
@@ -113,13 +126,13 @@ pub(super) fn preflight_runtime_with_spawner(
     }
     temporary.as_file_mut().flush()?;
     let path = temporary.path();
-    let mut command = if matches!(launch.validator, RuntimeValidator::Singbox) {
-        xrat_engines::singbox::config_check_command(&launch.binary_path, path, spawner.clone())
+    let mut command = if matches!(validator, RuntimeValidator::Singbox) {
+        xrat_engines::singbox::config_check_command(binary_path, path, spawner.clone())
     } else {
-        Command::with_spawner(&launch.binary_path, spawner.clone())
+        Command::with_spawner(binary_path, spawner.clone())
     };
-    if let Some(directory) = xrat_support::platform::managed_core_asset_dir(&launch.binary_path) {
-        let variable = match launch.validator {
+    if let Some(directory) = xrat_support::platform::managed_core_asset_dir(binary_path) {
+        let variable = match validator {
             RuntimeValidator::V2ray => "V2RAY_LOCATION_ASSET",
             RuntimeValidator::Xray => "XRAY_LOCATION_ASSET",
             RuntimeValidator::Singbox => "",
@@ -128,7 +141,7 @@ pub(super) fn preflight_runtime_with_spawner(
             command.env(variable, directory);
         }
     }
-    match launch.validator {
+    match validator {
         RuntimeValidator::Xray => {
             command.arg("run").arg("-test").arg("-c").arg(path);
         }
@@ -147,7 +160,7 @@ pub(super) fn preflight_runtime_with_spawner(
     if output.status.success() {
         return Ok(());
     }
-    if matches!(launch.config, RuntimeLaunchConfig::RawXray(_)) {
+    if matches!(config, RuntimeLaunchConfig::RawXray(_)) {
         return Err(AppError::InvalidArgument(format!(
             "complete Xray profile failed native validation ({}); run `xray run -test -c <original-file>` for diagnostics",
             output.status

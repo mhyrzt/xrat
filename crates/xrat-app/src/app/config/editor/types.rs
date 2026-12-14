@@ -38,6 +38,7 @@ pub(crate) enum SettingKind {
     List { numeric: bool },
     Enum(Vec<String>),
     Secret,
+    ReadOnly,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,6 +125,9 @@ impl EditableSetting {
     pub(crate) fn possible_values(&self) -> String {
         match &self.kind {
             SettingKind::Bool => "✓ enabled · ✗ disabled".to_string(),
+            SettingKind::Enum(options) if options.first().is_some_and(String::is_empty) => {
+                format!("Default · {}", options[1..].join(" · "))
+            }
             SettingKind::Enum(options) => options.join(" · "),
             _ => self.help.value_hint.to_string(),
         }
@@ -161,6 +165,10 @@ impl EditableSetting {
 
     pub(crate) fn set_from_input(&mut self, input: &str) -> Result<(), String> {
         self.value = match &self.kind {
+            SettingKind::ReadOnly => return Err("read-only setting".into()),
+            SettingKind::Enum(options) if options.iter().any(|option| option == input) => {
+                SettingValue::Text(input.to_owned())
+            }
             SettingKind::Integer => SettingValue::Integer(
                 input
                     .trim()
@@ -190,6 +198,9 @@ impl EditableSetting {
     }
 
     pub(crate) fn reset_to_default(&mut self) {
+        if matches!(self.kind, SettingKind::ReadOnly) {
+            return;
+        }
         self.value = self.default_value.clone();
         self.reset = true;
     }

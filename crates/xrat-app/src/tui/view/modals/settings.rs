@@ -257,10 +257,24 @@ pub fn render_settings_modal(frame: &mut Frame<'_>, area: Rect, app: &TuiApp) {
             ),
             theme::chrome_style(),
         );
+        let overridden = setting.path.starts_with("routing.")
+            && !setting.path.starts_with("routing.profiles.")
+            && !matches!(
+                setting.path.as_str(),
+                "routing.active_profile" | "routing.policy" | "routing.effective"
+            )
+            && modal.session.settings.iter().any(|field| {
+                field.path == "routing.active_profile" && !field.value.edit_text().is_empty()
+            });
+        let description = if overridden {
+            "A named profile overrides these inline rules. Clear Active profile to use them."
+        } else {
+            setting.help.description
+        };
         let help_lines = vec![
             Line::from(vec![
                 Span::styled("Description  ", theme::secondary_style().bold()),
-                Span::styled(setting.help.description, theme::chrome_style()),
+                Span::styled(description, theme::chrome_style()),
             ]),
             Line::from(vec![
                 Span::styled("Values       ", theme::secondary_style().bold()),
@@ -491,6 +505,19 @@ pub(crate) fn settings_value_group(page: &str, section: &str) -> String {
 }
 
 pub(crate) fn settings_value_display(path: &str, value: &SettingValue, secret: bool) -> String {
+    if path.ends_with(".export") {
+        return "Enter to copy Happ link".into();
+    }
+    if let SettingValue::Text(text) = value
+        && text.is_empty()
+    {
+        if path == "routing.active_profile" {
+            return "Inline rules".into();
+        }
+        if path.ends_with(".route_order") {
+            return "direct-block-proxy (default)".into();
+        }
+    }
     let display = match value {
         SettingValue::Bool(true) => "✓".to_string(),
         SettingValue::Bool(false) => "✗".to_string(),

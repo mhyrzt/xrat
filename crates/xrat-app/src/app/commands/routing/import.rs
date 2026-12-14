@@ -36,7 +36,7 @@ pub(crate) fn print_imported_profile(
         ListFormat::Table => {
             let message = if is_active {
                 format!(
-                    "Saved active routing profile '{}'. Reconnect or restart the daemon to apply changes to a running session.",
+                    "Saved active routing profile '{}'. Restart a running daemon to load changes. Reconnect any standalone session.",
                     profile.name
                 )
             } else {

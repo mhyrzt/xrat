@@ -53,5 +53,5 @@ pub(super) async fn status(client: &MachineClient, args: &StatusArgs) -> Result<
     let configs = ConfigService::for_machine(client.clone());
     let reference =
         runtime_output::config_label(&configs, payload.active_config_id, args.json).await?;
-    status::print_payload(payload, reference, args.json, "machine service")
+    status::print_payload(payload, reference, args.json, "machine service", None)
 }

@@ -207,7 +207,9 @@ fn saves_routing_and_dns_without_touching_dynamic_hosts() {
     );
     assert_eq!(
         outcome.effects,
-        [SettingEffect::RuntimeRestart].into_iter().collect()
+        [SettingEffect::RuntimeRestart, SettingEffect::DaemonRestart]
+            .into_iter()
+            .collect()
     );
 }
 
@@ -460,5 +462,113 @@ fn invalid_gateway_settings_leave_config_untouched() {
     assert_eq!(
         fs::read_to_string(root.path().join("config.toml")).unwrap(),
         contents
+    );
+}
+
+#[test]
+fn routing_library_edits_and_deletes_only_explicit_profiles() {
+    let (root, mut editor) = session("[routing.direct]\ndomain=['inline.example']\n");
+    editor
+        .set_value(
+            "routing.profiles.import",
+            r#"{"Name":"Home","ProxySites":["domain:example.org"]}"#,
+        )
+        .unwrap();
+    editor.save().unwrap();
+    let path = root.path().join("config.toml");
+    let before = fs::read(&path).unwrap();
+    editor
+        .set_value("routing.profiles.import", r#"{"Name":"Home"}"#)
+        .unwrap();
+    assert!(editor.save().is_err());
+    assert_eq!(fs::read(&path).unwrap(), before);
+    editor.set_value("routing.profiles.import", "").unwrap();
+    editor
+        .set_value("routing.profiles.0.proxy.domain", "domain:two.example")
+        .unwrap();
+    editor
+        .set_value("routing.profiles.0.route_order", "proxy-direct-block")
+        .unwrap();
+    editor.set_value("routing.active_profile", "Home").unwrap();
+    let saved = editor.save().unwrap().config.routing;
+    assert_eq!(saved.direct.domain, ["inline.example"]);
+    assert_eq!(
+        saved.effective().unwrap().proxy.domain,
+        ["domain:two.example"]
+    );
+    let link = editor
+        .settings
+        .iter()
+        .find(|field| field.path == "routing.profiles.0.export")
+        .unwrap()
+        .value
+        .edit_text();
+    let (_, payload) = xrat_config::happ::parse_happ_routing_link(&link).unwrap();
+    assert_eq!(payload.proxy_sites, ["domain:two.example"]);
+    editor
+        .set_value("routing.profiles.0.clone", "Office")
+        .unwrap();
+    assert_eq!(editor.save().unwrap().config.routing.profiles.len(), 2);
+    editor.set_value("routing.profiles.delete", "Home").unwrap();
+    assert!(editor.save().is_err());
+    editor.set_value("routing.active_profile", "").unwrap();
+    let result = editor.save().unwrap();
+    assert_eq!(result.config.routing.profiles[0].name, "Office");
+    assert_eq!(result.config.routing.profiles.len(), 1);
+    assert!(!editor.is_dirty());
+}
+
+#[test]
+fn settings_reject_incompatible_singbox_sniffing_before_write() {
+    let (root, mut editor) = session(
+        "[runtime]\nengine='sing-box'\n[runtime.sniffing]\nenabled=true\nroute_only=true\nmetadata_only=false\ndest_override=['tls']\n",
+    );
+    let path = root.path().join("config.toml");
+    let original = fs::read(&path).unwrap();
+    editor
+        .set_value("runtime.sniffing.domains_excluded", "example.org")
+        .unwrap();
+    assert!(editor.save().unwrap_err().contains("domains_excluded"));
+    assert_eq!(fs::read(&path).unwrap(), original);
+    editor
+        .set_value("runtime.sniffing.domains_excluded", "")
+        .unwrap();
+    editor
+        .set_value("runtime.sniffing.dest_override", "ftp")
+        .unwrap();
+    assert!(editor.save().unwrap_err().contains("dest_override"));
+    editor
+        .set_value("runtime.sniffing.dest_override", "http,tls")
+        .unwrap();
+    editor.save().unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn native_rejection_preserves_the_whole_settings_batch() {
+    let (root, mut editor) = session("[[routing.profiles]]\nname='Home'\n");
+    let path = root.path().join("config.toml");
+    let original = fs::read(&path).unwrap();
+    let mut context = crate::app::tests::TestAppBuilder::new("routing-guard")
+        .build()
+        .await;
+    context.runtime_paths.xray_path = "/bin/false".into();
+    editor.set_value("routing.active_profile", "Home").unwrap();
+    editor
+        .set_value("routing.profiles.0.proxy.domain", "domain:example.org")
+        .unwrap();
+    assert!(
+        editor
+            .save_checked(Some(&context))
+            .unwrap_err()
+            .contains("native")
+    );
+    assert_eq!(fs::read(&path).unwrap(), original);
+    assert!(editor.is_dirty());
+    context.runtime_paths.xray_path = "/bin/true".into();
+    let saved = editor.save_checked(Some(&context)).unwrap();
+    assert_eq!(
+        saved.config.routing.effective().unwrap().proxy.domain,
+        ["domain:example.org"]
     );
 }

@@ -164,7 +164,7 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
                             &mut release_notes,
                         );
                         if matches!(action, Some(crate::tui::app::TuiAction::OpenSettingsModal)) {
-                            open_settings_modal(&mut app, &context);
+                            open_settings_modal(&mut app, &context).await;
                         }
                         if had_release_notes && release_notes.is_none() {
                             dismiss_release_notes(
@@ -399,7 +399,7 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
                             tasks::spawn_runtime_tun(context.clone(), &mut app, &task_tx, None);
                         }
                         if open_settings {
-                            open_settings_modal(&mut app, &context);
+                            open_settings_modal(&mut app, &context).await;
                         }
                         if save_settings {
                             if app.settings_modal.as_ref().is_some_and(|modal| {
@@ -488,7 +488,7 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
                             let result = app
                                 .settings_modal
                                 .as_mut()
-                                .map(|modal| modal.session.save());
+                                .map(|modal| modal.session.save_checked(Some(&context)));
                             match result {
                                 Some(Ok(outcome)) => {
                                     let runtime_restart =
@@ -502,6 +502,10 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
                                         .filter_map(|path| path.split('.').next())
                                         .collect();
                                     context.app_config = outcome.config;
+                                    if let Some(modal) = &mut app.settings_modal {
+                                        modal.session.refresh_policy(&context).await;
+                                        modal.clamp_selection();
+                                    }
                                     crate::tui::theme::set_palette(
                                         context
                                             .app_config
@@ -579,6 +583,7 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
                                     )
                                     .await;
                                     if runtime_restart
+                                        && !daemon_restart
                                         && !context.is_machine_client()
                                         && app.data.runtime.pid_running
                                     {
@@ -760,12 +765,13 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
     Ok(())
 }
 
-fn open_settings_modal(app: &mut TuiApp, context: &AppContext) {
+async fn open_settings_modal(app: &mut TuiApp, context: &AppContext) {
     match ConfigEditSession::open(&context.runtime_paths.config_path) {
         Ok(mut session) => {
             session
                 .settings
                 .retain(|setting| context.allows_setting(&setting.path));
+            session.refresh_policy(context).await;
             let mut modal = SettingsModalState::new(session);
             if context.is_machine_client() {
                 modal.notice =

@@ -3,9 +3,11 @@ use crate::app::tests::TestAppBuilder;
 
 const SAMPLE_LINK: &str = "happ://routing/add/eyJOYW1lIjogIlRlc3QgUHJvZmlsZSIsICJHbG9iYWxQcm94eSI6ICJ0cnVlIiwgIlJvdXRlT3JkZXIiOiAiYmxvY2stcHJveHktZGlyZWN0IiwgIkRpcmVjdFNpdGVzIjogWyJnZW9zaXRlOnZrIiwgImRvbWFpbjpydSJdLCAiRGlyZWN0SXAiOiBbImdlb2lwOnJ1IiwgIjEwLjAuMC4wLzgiXSwgIlByb3h5U2l0ZXMiOiBbXSwgIlByb3h5SXAiOiBbXSwgIkJsb2NrU2l0ZXMiOiBbImdlb3NpdGU6Y2F0ZWdvcnktYWRzLWFsbCJdLCAiQmxvY2tJcCI6IFtdLCAiRG9tYWluU3RyYXRlZ3kiOiAiSVBJZk5vbk1hdGNoIn0=";
 
+#[cfg(unix)]
 #[tokio::test]
 async fn import_activate_reimport_clear_and_delete_preserve_inline_routing() {
-    let context = TestAppBuilder::new("routing-profile-toml").build().await;
+    let mut context = TestAppBuilder::new("routing-profile-toml").build().await;
+    context.runtime_paths.xray_path = "/bin/true".into();
     fs::write(
             &context.runtime_paths.config_path,
             "[routing]\ndomain_strategy = \"AsIs\"\n\n[routing.direct]\ndomain = [\"domain:inline.local\"]\n",
@@ -40,6 +42,17 @@ async fn import_activate_reimport_clear_and_delete_preserve_inline_routing() {
             before
         );
     }
+    context.runtime_paths.xray_path = "/bin/false".into();
+    assert!(
+        import_input(&context, updated_json, None, false, true)
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        fs::read(&context.runtime_paths.config_path).unwrap(),
+        before
+    );
+    context.runtime_paths.xray_path = "/bin/true".into();
     let updated = import_input(&context, updated_json, None, false, true)
         .await
         .expect("re-import should succeed");

@@ -19,6 +19,7 @@ mod tests;
 pub(crate) use network::resolve_listen_interface_addr;
 pub(crate) use singbox::{
     apply_singbox_sniffing, build_singbox_dns_options, build_singbox_routing_options,
+    validate_singbox_sniffing,
 };
 pub(crate) use xray::{
     XRAY_TUN_MIN_VERSION, apply_xray_dns_options, apply_xray_routing_options, apply_xray_sniffing,

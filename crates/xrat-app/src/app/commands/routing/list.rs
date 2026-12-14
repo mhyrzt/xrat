@@ -8,6 +8,13 @@ use crate::cli::{ListFormat, RoutingListArgs};
 
 pub async fn run(context: &AppContext, args: &RoutingListArgs) -> crate::app::Result<()> {
     let (active_name, profiles) = routing_profiles::list_profiles(context)?;
+    if args.format == ListFormat::Table {
+        println!(
+            "{}",
+            crate::app::runtime_service::routing::summary(context, &context.app_config.routing)
+                .await
+        );
+    }
     let rendered = format_routing_profiles(&profiles, active_name.as_deref(), args.format)?;
     if !rendered.is_empty() {
         println!("{rendered}");

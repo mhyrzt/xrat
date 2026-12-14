@@ -10,7 +10,7 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
                 "{}",
                 output::success(
                     format!(
-                        "Cleared active routing profile '{previous}'; inline [routing] rules now apply."
+                        "Cleared active routing profile '{previous}'; saved the inline routing selection."
                     ),
                     color,
                 )
@@ -18,7 +18,7 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
             println!(
                 "{}",
                 output::notice(
-                    "Reconnect or restart the daemon if a session is running to apply the updated rules.",
+                    "Restart a running daemon to load the saved rules. Reconnect any standalone session.",
                     color,
                 )
             );
@@ -27,7 +27,7 @@ pub async fn run(context: &AppContext) -> crate::app::Result<()> {
             println!(
                 "{}",
                 output::notice(
-                    "No active routing profile is set; inline [routing] rules already apply.",
+                    "No active routing profile is set; inline routing is selected.",
                     color,
                 )
             );

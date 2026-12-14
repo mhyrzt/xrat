@@ -25,6 +25,36 @@ pub(super) const FALLBACK: SettingHelp = help(
 
 pub(super) fn for_path(path: &str) -> Option<SettingHelp> {
     Some(match path {
+        "routing.profiles.import" => help(
+            "Import a new profile. An onadd link also activates it on save.",
+            "Paste a Happ routing link or JSON. Files are not read.",
+            "Name = Home",
+        ),
+        "routing.profiles.delete" => help(
+            "Delete a saved profile by typing its exact name. Clear or switch first if active.",
+            "Type the name to confirm deletion.",
+            "delete = Home",
+        ),
+        "routing.effective" => help(
+            "Saved rule group order, rule counts and fallback for unmatched traffic.",
+            "Profile rules take precedence over inline settings.",
+            "global_proxy = true",
+        ),
+        "routing.policy" => help(
+            "Saved and running policies. Active profiles override inline rules.",
+            "Restart a running daemon after changes.",
+            "active_profile = Home",
+        ),
+        "routing.export" => help(
+            "Copy this saved profile as a Happ link.",
+            "Enter to copy the saved rules.",
+            "export = Home",
+        ),
+        "routing.clone" => help(
+            "Copy the saved profile under a new name.",
+            "Enter a unique name.",
+            "clone = Office",
+        ),
         "gateway.interface" => help(
             "LAN interface for the Linux gateway.",
             "Leave empty for discovery.",
@@ -217,21 +247,21 @@ pub(super) fn for_path(path: &str) -> Option<SettingHelp> {
         ),
         "runtime.sniffing.dest_override" => help(
             "Lists protocols whose detected destination may replace the original destination.",
-            "Comma-separated protocol names such as http, tls, and quic.",
+            "sing-box payload sniffing requires one or more of http, tls, quic.",
             "dest_override = [\"http\", \"tls\", \"quic\"]",
         ),
         "runtime.sniffing.route_only" => help(
-            "Uses sniffed destinations for routing decisions without rewriting the connection destination.",
+            "Use detected destinations only for routing. Required for sing-box payload sniffing.",
             "",
             "route_only = true",
         ),
         "runtime.sniffing.metadata_only" => help(
-            "Restricts sniffing to connection metadata instead of inspecting payload data.",
+            "Restrict detection to metadata. This disables the sing-box sniff action.",
             "",
             "metadata_only = false",
         ),
         "runtime.sniffing.domains_excluded" => help(
-            "Excludes matching domains from destination sniffing.",
+            "Exclude matching domains. Leave empty for sing-box payload sniffing.",
             "Comma-separated domain patterns; an empty list disables exclusions.",
             "domains_excluded = [\"example.com\"]",
         ),
@@ -426,7 +456,7 @@ pub(super) fn for_path(path: &str) -> Option<SettingHelp> {
             "global_proxy = true",
         ),
         "routing.direct.domain" => help(
-            "Routes matching domains directly in managed sessions. Direct rules are evaluated before block rules.",
+            "Routes matching domains directly in managed sessions. Group order determines precedence.",
             "Xray/V2Ray domain rules. sing-box supports bare keywords plus full:, domain:, keyword:, and regexp: forms.",
             "domain = [\"domain:example.com\", \"full:api.example.com\"]",
         ),
@@ -437,32 +467,32 @@ pub(super) fn for_path(path: &str) -> Option<SettingHelp> {
         ),
         "routing.direct.geosite" => help(
             "Routes Xray/V2Ray geosite categories directly.",
-            "Category names such as private. Not yet supported by sing-box runtimes.",
+            "Category names such as private. sing-box downloads and caches remote rule sets on first use.",
             "geosite = [\"private\"]",
         ),
         "routing.direct.geoip" => help(
             "Routes Xray/V2Ray GeoIP categories directly.",
-            "Category names such as private. Not yet supported by sing-box runtimes.",
+            "Category names such as private. sing-box downloads and caches remote rule sets on first use.",
             "geoip = [\"private\"]",
         ),
         "routing.block.domain" => help(
-            "Blocks matching domains in managed sessions unless an earlier direct rule also matches.",
+            "Blocks matching domains in managed sessions unless an earlier group also matches.",
             "Xray/V2Ray domain rules. sing-box supports bare keywords plus full:, domain:, keyword:, and regexp: forms.",
             "domain = [\"domain:ads.example\"]",
         ),
         "routing.block.ip" => help(
-            "Blocks matching IP addresses or networks in managed sessions unless an earlier direct rule also matches.",
+            "Blocks matching IP addresses or networks in managed sessions unless an earlier group also matches.",
             "IP addresses or CIDRs. Xray-only forms such as geoip: and ext: must use Xray/V2Ray.",
             "ip = [\"203.0.113.0/24\"]",
         ),
         "routing.block.geosite" => help(
             "Blocks Xray/V2Ray geosite categories.",
-            "Category names such as category-ads-all. Not yet supported by sing-box runtimes.",
+            "Category names such as category-ads-all. sing-box downloads and caches remote rule sets on first use.",
             "geosite = [\"category-ads-all\"]",
         ),
         "routing.block.geoip" => help(
             "Blocks Xray/V2Ray GeoIP categories.",
-            "Category names such as cn. Not yet supported by sing-box runtimes.",
+            "Category names such as cn. sing-box downloads and caches remote rule sets on first use.",
             "geoip = [\"cn\"]",
         ),
         "routing.proxy.domain" => help(

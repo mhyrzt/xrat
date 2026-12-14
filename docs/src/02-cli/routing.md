@@ -49,8 +49,8 @@ xrat routing clear
 - `clear` removes `[routing].active_profile` so managed runtimes and PAC return
   to inline `[routing]` rules without deleting saved profiles.
 
-Reconnect or restart the daemon if a session is already running to apply the
-updated rules.
+Restart a running daemon to load changes. Reconnecting through the same
+daemon keeps its original settings. Reconnect standalone sessions after saving.
 
 ## `routing export`
 
@@ -74,8 +74,48 @@ such as GeoIP, Geosite, regular expressions or IPv6 networks, PAC sends
 non-local traffic to the running proxy for the full routing decision. Without
 a running proxy, PAC falls back to direct access.
 
-Use the CLI to manage profiles. The settings editor can change the active name.
-There is no dedicated Web profile manager.
+## Settings in the terminal and browser
+
+In the TUI press `,` and search for `routing.profiles` with `/`. In the Web UI
+sign in as an administrator and open **Settings → Routing**. Machine-client
+mode reserves runtime policy for the service owner.
+
+- Paste a Happ link or JSON into **Import Happ link or JSON** and save.
+  This field accepts data only. It never opens a path on the server.
+  Use a unique name. An `onadd` link also selects the imported profile.
+- Select a saved name under **Active profile** or choose **Inline rules**.
+  In the terminal, cycle choices with `[` and `]` and save with Ctrl+S.
+- Search for the profile name to inspect its direct, block and proxy lists,
+  change their order, and choose the default using **Global proxy**.
+  Inline changes stay saved while a profile overrides them.
+- To duplicate a saved policy, enter a unique name under **Clone**. Use
+  **Copy Happ link** (Enter on the export row in the TUI) to share saved rules.
+  Save edits before cloning or copying.
+- Switch away from a profile before deleting it. Type its exact name in
+  **Delete by exact name** and save to confirm.
+
+## Validation and running state
+
+When you select a different profile, change the effective named policy or
+return to inline rules, XRAT runs the configured engine's native check on
+a temporary routing configuration with a local placeholder endpoint. Keep
+the selected engine installed and its required data files available.
+A failed check leaves the previous file and running session untouched.
+This check does not connect to a proxy or test remote rule-set downloads.
+The normal connection flow also checks the complete runtime configuration
+before replacing a session.
+
+`xrat routing list` (table), daemon `xrat status` and the settings screen
+distinguish the saved policy from the one recorded at managed startup.
+The saved rule summary shows the group order, counts and fallback. In
+`xrat status --json`, `routing.saved` and `routing.running` have a `kind`
+and a `name` for named profiles. `routing.restart_required` is null when
+there is no comparable session snapshot.
+
+Changes under the same name can also require a restart. A missing or
+mismatched session record shows **unknown**. A complete raw Xray configuration
+uses its own routes. Restart the daemon to apply saved changes.
+To revert a selection, reselect the previous profile or clear it.
 
 ## Related
 

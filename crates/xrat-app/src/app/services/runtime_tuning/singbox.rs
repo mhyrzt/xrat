@@ -281,6 +281,25 @@ pub(crate) fn apply_singbox_sniffing(
     if !settings.enabled || settings.metadata_only {
         return Ok(());
     }
+    validate_singbox_sniffing(settings)?;
+    let mut rule = json!({"action":"sniff", "sniffer":settings.dest_override});
+    if !settings.ips_excluded.is_empty() {
+        rule["ip_cidr"] = json!(settings.ips_excluded);
+        rule["invert"] = json!(true);
+    }
+    let index = route
+        .rules
+        .partition_point(|rule| rule["action"] == "hijack-dns");
+    route.rules.insert(index, rule);
+    Ok(())
+}
+
+pub(crate) fn validate_singbox_sniffing(
+    settings: &crate::app::config::SniffingSettings,
+) -> crate::app::Result<()> {
+    if !settings.enabled || settings.metadata_only {
+        return Ok(());
+    }
     if !settings.route_only || !settings.domains_excluded.is_empty() {
         return Err(AppError::InvalidArgument(
             "[runtime.sniffing] sing-box requires route_only = true and empty domains_excluded"
@@ -298,14 +317,5 @@ pub(crate) fn apply_singbox_sniffing(
                 .into(),
         ));
     }
-    let mut rule = json!({"action":"sniff", "sniffer":settings.dest_override});
-    if !settings.ips_excluded.is_empty() {
-        rule["ip_cidr"] = json!(settings.ips_excluded);
-        rule["invert"] = json!(true);
-    }
-    let index = route
-        .rules
-        .partition_point(|rule| rule["action"] == "hijack-dns");
-    route.rules.insert(index, rule);
     Ok(())
 }
