@@ -151,57 +151,15 @@ fn print_happ_routing(
 
     if json_output {
         use crate::app::config::{RoutingProfile, RoutingSettings};
-        use crate::app::services::runtime_tuning::{
-            apply_xray_routing_options, build_singbox_routing_options,
-        };
         let routing = RoutingSettings {
             active_profile: Some(payload.name.clone()),
             profiles: vec![RoutingProfile::from_happ_payload(&payload)],
             ..Default::default()
         };
-        let dummy_node = xrat_model::Node {
-            protocol: xrat_model::Protocol::Vless,
-            address: "127.0.0.1".to_string(),
-            port: 443,
-            username: None,
-            uuid: Some("00000000-0000-0000-0000-000000000000".to_string()),
-            password: None,
-            method: None,
-            network: "tcp".to_string(),
-            tls: None,
-            sni: None,
-            host: None,
-            path: None,
-            name: Some("test".to_string()),
-            extensions: None,
-            raw_config: String::new(),
-        };
-
-        let routing_json = match engine {
-            ParseEngine::SingBox => {
-                let options = build_singbox_routing_options(&routing)?;
-                let config = xrat_engines::singbox::generate_singbox_runtime_config(
-                    &dummy_node,
-                    Vec::new(),
-                    None,
-                    Some(&options),
-                )
-                .map_err(AppError::InvalidArgument)?;
-                serde_json::to_value(&config.route)?
-            }
-            ParseEngine::Auto | ParseEngine::Xray => {
-                let mut options = xrat_engines::xray::XrayGenOptions::default();
-                apply_xray_routing_options(&mut options, &routing)?;
-                let config = xrat_engines::xray::generate_runtime_config_for_inbounds_with_options(
-                    &dummy_node,
-                    Some(("127.0.0.1", 1080, false)),
-                    None,
-                    &options,
-                )
-                .map_err(AppError::InvalidArgument)?;
-                serde_json::to_value(&config.routing)?
-            }
-        };
+        let routing_json = crate::app::runtime_service::routing::preview(
+            &routing,
+            matches!(engine, ParseEngine::SingBox),
+        )?;
         println!("{}", serde_json::to_string_pretty(&routing_json)?);
     } else {
         let color = crate::app::commands::output::color_enabled();

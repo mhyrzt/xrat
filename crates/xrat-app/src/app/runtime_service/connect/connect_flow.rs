@@ -263,6 +263,12 @@ impl<'a> RuntimeService<'a> {
                 None,
             )
             .await?;
+        super::super::routing::record(
+            self.context,
+            session_id,
+            process.pid,
+            config.is_xray_profile(),
+        );
         let transition = match startup_restore {
             Some((owner_instance_id, _)) => (
                 "daemon",

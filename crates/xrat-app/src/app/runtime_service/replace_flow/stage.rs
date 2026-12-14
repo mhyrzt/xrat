@@ -115,6 +115,12 @@ impl<'a> RuntimeService<'a> {
                 None,
             )
             .await?;
+        super::super::routing::record(
+            self.context,
+            session_id,
+            spawned.pid,
+            next_config.is_xray_profile(),
+        );
         Ok((next_config.id, session_id, spawned.pid))
     }
 }

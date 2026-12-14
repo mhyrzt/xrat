@@ -35,6 +35,10 @@ pub(crate) fn load_payload(input: &str) -> Result<(HappRoutingAction, HappRoutin
             "routing input exceeds 4 MiB".into(),
         ));
     }
+    parse_content(source)
+}
+
+pub(crate) fn parse_content(source: &str) -> Result<(HappRoutingAction, HappRoutingPayload)> {
     let source = source.trim();
     if is_happ_routing_link(source) {
         return parse_happ_routing_link(source)
@@ -121,7 +125,7 @@ async fn import_payload(
     let will_be_active = request_active || existing_active;
 
     upsert_profile_in_document(&mut document, &profile, request_active)?;
-    validate_and_write_document(&context.runtime_paths.config_path, &document)?;
+    validate_and_write_document(context, &app_config, &document)?;
 
     events::record(
         &context.db,
@@ -148,7 +152,7 @@ pub(crate) async fn activate_profile(context: &AppContext, name: &str) -> Result
         Item::Value(Value::from(target.name.as_str())),
     );
 
-    validate_and_write_document(&context.runtime_paths.config_path, &document)?;
+    validate_and_write_document(context, &app_config, &document)?;
 
     events::record(
         &context.db,
@@ -167,7 +171,7 @@ pub(crate) async fn activate_profile(context: &AppContext, name: &str) -> Result
 
 pub(crate) async fn clear_active_profile(context: &AppContext) -> Result<Option<String>> {
     let (mut document, app_config) = read_config_document(&context.runtime_paths.config_path)?;
-    let Some(previous) = app_config.routing.active_profile else {
+    let Some(previous) = app_config.routing.active_profile.clone() else {
         return Ok(None);
     };
 
@@ -178,7 +182,7 @@ pub(crate) async fn clear_active_profile(context: &AppContext) -> Result<Option<
         routing_table.remove("active_profile");
     }
 
-    validate_and_write_document(&context.runtime_paths.config_path, &document)?;
+    validate_and_write_document(context, &app_config, &document)?;
 
     events::record(
         &context.db,
@@ -230,7 +234,7 @@ pub(crate) async fn delete_profile(
     }
 
     remove_profile_from_document(&mut document, &profile.name, is_active)?;
-    validate_and_write_document(&context.runtime_paths.config_path, &document)?;
+    validate_and_write_document(context, &app_config, &document)?;
 
     events::record(
         &context.db,
@@ -281,7 +285,12 @@ fn read_config_document(config_path: &Path) -> Result<(DocumentMut, AppConfig)> 
     Ok((document, app_config))
 }
 
-fn validate_and_write_document(config_path: &Path, document: &DocumentMut) -> Result<AppConfig> {
+fn validate_and_write_document(
+    context: &AppContext,
+    before: &AppConfig,
+    document: &DocumentMut,
+) -> Result<AppConfig> {
+    let config_path = &context.runtime_paths.config_path;
     let candidate = document.to_string();
     let app_config: AppConfig = toml::from_str(&candidate).map_err(|err| {
         AppError::InvalidArgument(format!("generated config.toml is invalid: {err}"))
@@ -290,6 +299,13 @@ fn validate_and_write_document(config_path: &Path, document: &DocumentMut) -> Re
         crate::app::commands::validate::validate_app_config(&app_config).first()
     {
         return Err(AppError::InvalidArgument(diagnostic.clone()));
+    }
+    let original = fs::read(config_path).ok();
+    crate::app::runtime_service::routing::validate_change(context, before, &app_config)?;
+    if fs::read(config_path).ok() != original {
+        return Err(AppError::InvalidArgument(
+            "config changed during validation. Retry the operation".into(),
+        ));
     }
     write_config_file(config_path, &candidate)?;
     Ok(app_config)
@@ -307,7 +323,7 @@ fn ensure_routing_table(document: &mut DocumentMut) -> Result<&mut dyn toml_edit
         .ok_or_else(|| AppError::InvalidArgument("routing is not a table in config.toml".into()))
 }
 
-fn upsert_profile_in_document(
+pub(crate) fn upsert_profile_in_document(
     document: &mut DocumentMut,
     profile: &RoutingProfile,
     set_active: bool,
@@ -345,7 +361,7 @@ fn upsert_profile_in_document(
     Ok(())
 }
 
-fn remove_profile_from_document(
+pub(crate) fn remove_profile_from_document(
     document: &mut DocumentMut,
     name: &str,
     clear_active: bool,

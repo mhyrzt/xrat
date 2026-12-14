@@ -27,7 +27,7 @@ pub async fn run(context: &AppContext, args: &RoutingUseArgs) -> crate::app::Res
     println!(
         "{}",
         output::notice(
-            "Reconnect or restart the daemon if a session is running to apply the updated rules.",
+            "Restart a running daemon to load the saved rules. Reconnect any standalone session.",
             color,
         )
     );

@@ -19,7 +19,9 @@ pub(super) async fn print_daemon_status(
         as_json,
     )
     .await?;
-    print_payload(payload, active_config_ref, as_json, "daemon")
+    let routing =
+        crate::app::runtime_service::routing::status(context, &context.app_config.routing).await;
+    print_payload(payload, active_config_ref, as_json, "daemon", Some(routing))
 }
 
 pub(crate) fn print_payload(
@@ -27,12 +29,14 @@ pub(crate) fn print_payload(
     active_config_ref: Option<runtime_output::ConfigLabel>,
     as_json: bool,
     mode: &str,
+    routing: Option<crate::app::runtime_service::routing::RoutingStatus>,
 ) -> crate::app::Result<()> {
     if as_json {
         println!(
             "{}",
             serde_json::to_string_pretty(&serde_json::json!({
                 "daemon": true,
+                "routing": routing,
                 "runtime": payload.runtime_status,
                 "runtime_owned": payload.runtime_owned,
                 "session_id": payload.session_id,
@@ -55,6 +59,12 @@ pub(crate) fn print_payload(
             Some("Runtime"),
             &[
                 ("mode", mode.to_string()),
+                (
+                    "routing",
+                    routing
+                        .map(|policy| policy.to_string())
+                        .unwrap_or_else(|| "unknown".into())
+                ),
                 ("status", payload.runtime_status),
                 (
                     "owned",

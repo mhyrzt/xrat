@@ -9,6 +9,7 @@ mod raw_profile;
 mod reattach;
 mod replace_flow;
 mod rollback;
+pub(crate) mod routing;
 mod session_state;
 mod spawn;
 mod status;
