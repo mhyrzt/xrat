@@ -198,7 +198,7 @@ pub fn SelectContent(
             "data-target": "target__select",
             "data-state": if open() { "open" } else { "closed" },
             "data-position": position.as_str(),
-            inert: !open(),
+            inert: (!open()).then_some(""),
             style: if open() { "pointer-events:auto" } else { "pointer-events:none" },
             onmounted: move |event| mounted.mount_content(event),
             onscroll: on_scroll,
