@@ -189,8 +189,8 @@ fn runtime_routing_tuning_uses_active_profile() {
         .expect("xray routing options should exist");
     assert_eq!(xray_routing.domain_strategy, "IPIfNonMatch");
     assert_eq!(
-        xray_routing.route_order.as_deref(),
-        Some("block-proxy-direct")
+        xray_routing.route_order,
+        xrat_engines::routing::RouteOrder::parse(Some("block-proxy-direct")).unwrap()
     );
     assert!(!xray_routing.global_proxy);
     assert_eq!(xray_routing.direct.domain, vec!["domain:ru"]);
@@ -199,8 +199,8 @@ fn runtime_routing_tuning_uses_active_profile() {
     let singbox_routing =
         build_singbox_routing_options(&routing).expect("singbox routing should resolve");
     assert_eq!(
-        singbox_routing.route_order.as_deref(),
-        Some("block-proxy-direct")
+        singbox_routing.route_order,
+        xrat_engines::routing::RouteOrder::parse(Some("block-proxy-direct")).unwrap()
     );
     assert!(!singbox_routing.global_proxy);
     assert_eq!(singbox_routing.direct.domain, vec!["domain:ru"]);

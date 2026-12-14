@@ -22,14 +22,19 @@ xrat routing <subcommand>
 ## `routing import`
 
 ```bash
-xrat routing import <input> [--name <name>] [--use] [--format table|tsv|json]
+xrat routing import <input> [--name <name>] [--use] [--replace] [--format table|tsv|json]
 ```
 
 Accepts `happ://routing/add/<base64>`, `happ://routing/onadd/<base64>`, a file
-containing a deeplink or JSON payload, raw JSON, or raw base64 JSON.
+containing a deeplink or JSON payload, raw JSON, or raw base64 JSON. Imports are limited to 4 MiB.
 
 - Profiles are stored as `[[routing.profiles]]` entries in `config.toml` and
-  upserted by `name` without overwriting inline `[routing.{direct,block,proxy}]`.
+  leave inline routing unchanged. If a name already exists, choose another
+  `--name` or pass `--replace`. Replacing the active profile changes the saved
+  policy even without `--use`. Generic `xrat import` never replaces a profile.
+- XRAT accepts Name, GlobalProxy, RouteOrder, DomainStrategy and the Direct,
+  Block and Proxy Sites/Ip fields. Unknown fields fail import. Numeric
+  GlobalProxy values must be 0 or 1.
 - Links using `happ://routing/onadd/` or `--use` set `[routing].active_profile`
   to the imported profile's name immediately.
 
@@ -56,6 +61,21 @@ xrat routing export [name] [--on-add]
 Exports the specified profile (or the active profile if omitted) as a
 `happ://routing/add/<base64>` link (`happ://routing/onadd/<base64>` with
 `--on-add`).
+
+## Routing behavior
+
+`route_order` orders groups. Omitted groups follow in direct, block, proxy
+order. `global_proxy = false` sends unmatched traffic directly. Use
+`xrat parse --json` to preview a link before importing it.
+
+PAC keeps its local and private network bypass. For other destinations it
+uses the configured group order and default. When rules require engine features
+such as GeoIP, Geosite, regular expressions or IPv6 networks, PAC sends
+non-local traffic to the running proxy for the full routing decision. Without
+a running proxy, PAC falls back to direct access.
+
+Use the CLI to manage profiles. The settings editor can change the active name.
+There is no dedicated Web profile manager.
 
 ## Related
 

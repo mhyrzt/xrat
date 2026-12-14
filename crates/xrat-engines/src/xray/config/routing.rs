@@ -1,3 +1,4 @@
+use crate::routing::{RouteGroup, RouteOrder};
 use serde_json::json;
 
 use super::types::{Outbound, RoutingConfig, RoutingRule, XrayConfig};
@@ -5,7 +6,7 @@ use super::types::{Outbound, RoutingConfig, RoutingRule, XrayConfig};
 #[derive(Debug, Clone)]
 pub struct XrayRoutingOptions {
     pub domain_strategy: String,
-    pub route_order: Option<String>,
+    pub route_order: RouteOrder,
     pub global_proxy: bool,
     pub direct: XrayRouteList,
     pub block: XrayRouteList,
@@ -16,7 +17,7 @@ impl Default for XrayRoutingOptions {
     fn default() -> Self {
         Self {
             domain_strategy: String::new(),
-            route_order: None,
+            route_order: RouteOrder::default(),
             global_proxy: true,
             direct: XrayRouteList::default(),
             block: XrayRouteList::default(),
@@ -69,36 +70,14 @@ pub(super) fn apply_runtime_routing(config: &mut XrayConfig, routing: Option<&Xr
     };
 
     let mut rules = Vec::new();
-    let mut emitted = [false; 3]; // 0 = direct, 1 = block, 2 = proxy
-    if let Some(order) = routing.route_order.as_deref() {
-        for part in order.split('-').map(str::trim) {
-            match part {
-                "direct" if !emitted[0] => {
-                    append_route_rules(&mut rules, &routing.direct, "direct");
-                    emitted[0] = true;
-                }
-                "block" if !emitted[1] => {
-                    append_route_rules(&mut rules, &routing.block, "block");
-                    emitted[1] = true;
-                }
-                "proxy" if !emitted[2] => {
-                    append_route_rules(&mut rules, &routing.proxy, "proxy");
-                    emitted[2] = true;
-                }
-                _ => {}
-            }
-        }
+    for group in routing.route_order.groups() {
+        let (routes, tag) = match group {
+            RouteGroup::Direct => (&routing.direct, "direct"),
+            RouteGroup::Block => (&routing.block, "block"),
+            RouteGroup::Proxy => (&routing.proxy, "proxy"),
+        };
+        append_route_rules(&mut rules, routes, tag);
     }
-    if !emitted[0] {
-        append_route_rules(&mut rules, &routing.direct, "direct");
-    }
-    if !emitted[1] {
-        append_route_rules(&mut rules, &routing.block, "block");
-    }
-    if !emitted[2] {
-        append_route_rules(&mut rules, &routing.proxy, "proxy");
-    }
-
     if !routing.global_proxy {
         rules.push(RoutingRule {
             kind: "field".to_string(),

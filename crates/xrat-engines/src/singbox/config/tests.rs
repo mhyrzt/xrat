@@ -472,7 +472,7 @@ fn rejects_xray_only_singbox_domain_syntax() {
 fn singbox_routing_honors_route_order_and_global_proxy_false() {
     let node = hy2_node(None);
     let routing = SingboxRoutingOptions {
-        route_order: Some("block-proxy-direct".to_string()),
+        route_order: crate::routing::RouteOrder::parse(Some("block-proxy-direct")).unwrap(),
         global_proxy: false,
         direct: SingboxRouteList {
             domain: vec!["domain:direct.example".to_string()],

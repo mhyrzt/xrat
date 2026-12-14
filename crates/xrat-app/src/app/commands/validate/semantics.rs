@@ -140,22 +140,15 @@ fn validate_routing_fields(
         ));
     }
 
-    if let Some(order) = route_order {
-        let mut seen = std::collections::HashSet::new();
-        let tokens: Vec<&str> = order.split('-').map(str::trim).collect();
-        let valid = !order.trim().is_empty()
-            && !tokens.is_empty()
-            && tokens
-                .iter()
-                .all(|token| matches!(*token, "direct" | "block" | "proxy") && seen.insert(*token));
-        if !valid {
-            errors.push(Diagnostic::new(
-                format!("{table_prefix}.route_order"),
-                format!("unsupported route order: {order}"),
-                "Routing order must specify unique rule groups from direct, block, and proxy.",
-                "use a hyphen-separated combination like \"block-proxy-direct\" or remove the setting.",
-            ));
-        }
+    if let Some(order) = route_order
+        && xrat_engines::routing::RouteOrder::parse(Some(order)).is_err()
+    {
+        errors.push(Diagnostic::new(
+            format!("{table_prefix}.route_order"),
+            format!("unsupported route order: {order}"),
+            "Routing order must specify unique rule groups from direct, block, and proxy.",
+            "use a hyphen-separated combination like \"block-proxy-direct\" or remove the setting.",
+        ));
     }
 
     validate_route_list(&format!("{subtable_prefix}.direct]"), direct, errors);

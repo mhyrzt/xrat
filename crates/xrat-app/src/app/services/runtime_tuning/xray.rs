@@ -227,7 +227,8 @@ pub(crate) fn apply_xray_routing_options(
         .map_err(crate::app::AppError::InvalidArgument)?;
     options.routing = Some(XrayRoutingOptions {
         domain_strategy: effective.domain_strategy.to_string(),
-        route_order: effective.route_order.map(str::to_string),
+        route_order: xrat_engines::routing::RouteOrder::parse(effective.route_order)
+            .map_err(crate::app::AppError::InvalidArgument)?,
         global_proxy: effective.global_proxy,
         direct: xray_route_list(effective.direct),
         block: xray_route_list(effective.block),

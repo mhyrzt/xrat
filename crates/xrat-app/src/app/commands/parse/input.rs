@@ -150,11 +150,15 @@ fn print_happ_routing(
         .map_err(|err| AppError::InvalidArgument(err.to_string()))?;
 
     if json_output {
-        let direct_split =
-            xrat_config::happ::split_rules(&payload.direct_sites, &payload.direct_ip);
-        let block_split = xrat_config::happ::split_rules(&payload.block_sites, &payload.block_ip);
-        let proxy_split = xrat_config::happ::split_rules(&payload.proxy_sites, &payload.proxy_ip);
-
+        use crate::app::config::{RoutingProfile, RoutingSettings};
+        use crate::app::services::runtime_tuning::{
+            apply_xray_routing_options, build_singbox_routing_options,
+        };
+        let routing = RoutingSettings {
+            active_profile: Some(payload.name.clone()),
+            profiles: vec![RoutingProfile::from_happ_payload(&payload)],
+            ..Default::default()
+        };
         let dummy_node = xrat_model::Node {
             protocol: xrat_model::Protocol::Vless,
             address: "127.0.0.1".to_string(),
@@ -175,28 +179,7 @@ fn print_happ_routing(
 
         let routing_json = match engine {
             ParseEngine::SingBox => {
-                let options = xrat_engines::singbox::SingboxRoutingOptions {
-                    route_order: payload.route_order.clone(),
-                    global_proxy: payload.global_proxy,
-                    direct: xrat_engines::singbox::SingboxRouteList {
-                        domain: direct_split.domain,
-                        ip: direct_split.ip,
-                        geosite: direct_split.geosite,
-                        geoip: direct_split.geoip,
-                    },
-                    block: xrat_engines::singbox::SingboxRouteList {
-                        domain: block_split.domain,
-                        ip: block_split.ip,
-                        geosite: block_split.geosite,
-                        geoip: block_split.geoip,
-                    },
-                    proxy: xrat_engines::singbox::SingboxRouteList {
-                        domain: proxy_split.domain,
-                        ip: proxy_split.ip,
-                        geosite: proxy_split.geosite,
-                        geoip: proxy_split.geoip,
-                    },
-                };
+                let options = build_singbox_routing_options(&routing)?;
                 let config = xrat_engines::singbox::generate_singbox_runtime_config(
                     &dummy_node,
                     Vec::new(),
@@ -207,36 +190,8 @@ fn print_happ_routing(
                 serde_json::to_value(&config.route)?
             }
             ParseEngine::Auto | ParseEngine::Xray => {
-                let options = xrat_engines::xray::XrayGenOptions {
-                    routing: Some(xrat_engines::xray::XrayRoutingOptions {
-                        domain_strategy: payload
-                            .domain_strategy
-                            .clone()
-                            .unwrap_or_else(|| "IPIfNonMatch".to_string()),
-                        route_order: payload.route_order.clone(),
-                        global_proxy: payload.global_proxy,
-                        direct: xrat_engines::xray::XrayRouteList {
-                            domain: direct_split.domain,
-                            ip: direct_split.ip,
-                            geosite: direct_split.geosite,
-                            geoip: direct_split.geoip,
-                        },
-                        block: xrat_engines::xray::XrayRouteList {
-                            domain: block_split.domain,
-                            ip: block_split.ip,
-                            geosite: block_split.geosite,
-                            geoip: block_split.geoip,
-                        },
-                        proxy: xrat_engines::xray::XrayRouteList {
-                            domain: proxy_split.domain,
-                            ip: proxy_split.ip,
-                            geosite: proxy_split.geosite,
-                            geoip: proxy_split.geoip,
-                        },
-                    }),
-                    ..Default::default()
-                };
-
+                let mut options = xrat_engines::xray::XrayGenOptions::default();
+                apply_xray_routing_options(&mut options, &routing)?;
                 let config = xrat_engines::xray::generate_runtime_config_for_inbounds_with_options(
                     &dummy_node,
                     Some(("127.0.0.1", 1080, false)),

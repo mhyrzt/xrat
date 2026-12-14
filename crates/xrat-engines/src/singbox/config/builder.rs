@@ -1,4 +1,5 @@
 use super::*;
+use crate::routing::{RouteGroup, RouteOrder};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SingboxConfig {
@@ -30,7 +31,7 @@ pub struct SingboxDnsConfig {
 
 #[derive(Debug, Clone)]
 pub struct SingboxRoutingOptions {
-    pub route_order: Option<String>,
+    pub route_order: RouteOrder,
     pub global_proxy: bool,
     pub direct: SingboxRouteList,
     pub block: SingboxRouteList,
@@ -40,7 +41,7 @@ pub struct SingboxRoutingOptions {
 impl Default for SingboxRoutingOptions {
     fn default() -> Self {
         Self {
-            route_order: None,
+            route_order: RouteOrder::default(),
             global_proxy: true,
             direct: SingboxRouteList::default(),
             block: SingboxRouteList::default(),
@@ -580,75 +581,19 @@ pub(super) fn build_route(
     let mut rules = Vec::new();
     let mut rule_sets = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
-    let mut emitted = [false; 3]; // 0 = direct, 1 = block, 2 = proxy
-    if let Some(order) = routing.route_order.as_deref() {
-        for part in order.split('-').map(str::trim) {
-            match part {
-                "direct" if !emitted[0] => {
-                    append_route_rules(
-                        &mut rules,
-                        &mut rule_sets,
-                        &mut seen,
-                        &routing.direct,
-                        "direct",
-                        "routing.direct",
-                    )?;
-                    emitted[0] = true;
-                }
-                "block" if !emitted[1] => {
-                    append_route_rules(
-                        &mut rules,
-                        &mut rule_sets,
-                        &mut seen,
-                        &routing.block,
-                        "block",
-                        "routing.block",
-                    )?;
-                    emitted[1] = true;
-                }
-                "proxy" if !emitted[2] => {
-                    append_route_rules(
-                        &mut rules,
-                        &mut rule_sets,
-                        &mut seen,
-                        &routing.proxy,
-                        "proxy",
-                        "routing.proxy",
-                    )?;
-                    emitted[2] = true;
-                }
-                _ => {}
-            }
-        }
-    }
-    if !emitted[0] {
+    for group in routing.route_order.groups() {
+        let (routes, tag) = match group {
+            RouteGroup::Direct => (&routing.direct, "direct"),
+            RouteGroup::Block => (&routing.block, "block"),
+            RouteGroup::Proxy => (&routing.proxy, "proxy"),
+        };
         append_route_rules(
             &mut rules,
             &mut rule_sets,
             &mut seen,
-            &routing.direct,
-            "direct",
-            "routing.direct",
-        )?;
-    }
-    if !emitted[1] {
-        append_route_rules(
-            &mut rules,
-            &mut rule_sets,
-            &mut seen,
-            &routing.block,
-            "block",
-            "routing.block",
-        )?;
-    }
-    if !emitted[2] {
-        append_route_rules(
-            &mut rules,
-            &mut rule_sets,
-            &mut seen,
-            &routing.proxy,
-            "proxy",
-            "routing.proxy",
+            routes,
+            tag,
+            &format!("routing.{tag}"),
         )?;
     }
     if rules.is_empty() && routing.global_proxy {

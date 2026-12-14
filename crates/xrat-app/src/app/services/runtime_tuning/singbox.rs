@@ -254,7 +254,8 @@ pub(crate) fn build_singbox_routing_options(
         .effective()
         .map_err(crate::app::AppError::InvalidArgument)?;
     Ok(SingboxRoutingOptions {
-        route_order: effective.route_order.map(str::to_string),
+        route_order: xrat_engines::routing::RouteOrder::parse(effective.route_order)
+            .map_err(crate::app::AppError::InvalidArgument)?,
         global_proxy: effective.global_proxy,
         direct: singbox_route_list(effective.direct),
         block: singbox_route_list(effective.block),

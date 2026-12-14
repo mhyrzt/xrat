@@ -1,8 +1,7 @@
 use super::model::{PacEndpoints, PacRules};
 
-/// Render a deterministic PAC file. Local and private destinations bypass the
-/// proxy; everything else prefers SOCKS, then HTTP. With no active proxy the
-/// file routes everything `DIRECT`.
+use xrat_engines::routing::RouteGroup;
+
 pub fn render_pac(endpoints: &PacEndpoints, rules: &PacRules) -> String {
     let mut chain: Vec<String> = Vec::new();
     if let Some((host, port)) = &endpoints.socks {
@@ -22,35 +21,6 @@ pub fn render_pac(endpoints: &PacEndpoints, rules: &PacRules) -> String {
     }
     let proxy_chain = chain.join("; ");
 
-    if !rules.is_empty() {
-        return render_pac_with_rules(&proxy_chain, rules);
-    }
-
-    format!(
-        "function FindProxyForURL(url, host) {{\n\
-\x20 host = host.toLowerCase();\n\
-\x20 var ip = dnsResolve(host);\n\
-\x20 if (\n\
-\x20   isPlainHostName(host) ||\n\
-\x20   shExpMatch(host, \"*.local\") ||\n\
-\x20   host == \"localhost\" ||\n\
-\x20   host == \"127.0.0.1\" ||\n\
-\x20   host == \"::1\" ||\n\
-\x20   (ip && (\n\
-\x20     isInNet(ip, \"10.0.0.0\", \"255.0.0.0\") ||\n\
-\x20     isInNet(ip, \"172.16.0.0\", \"255.240.0.0\") ||\n\
-\x20     isInNet(ip, \"192.168.0.0\", \"255.255.0.0\")\n\
-\x20   ))\n\
-\x20 ) {{\n\
-\x20   return \"DIRECT\";\n\
-\x20 }}\n\
-\x20 return \"{}\";\n\
-}}\n",
-        escape_js(&proxy_chain)
-    )
-}
-
-fn render_pac_with_rules(proxy_chain: &str, rules: &PacRules) -> String {
     let mut pac = String::from(
         "function FindProxyForURL(url, host) {\n\
   host = host.toLowerCase();\n\
@@ -71,19 +41,31 @@ fn render_pac_with_rules(proxy_chain: &str, rules: &PacRules) -> String {
   }\n",
     );
 
-    append_rule_block(
-        &mut pac,
-        &rules.direct_domains,
-        &rules.direct_cidrs,
-        "DIRECT",
-    );
-    append_rule_block(
-        &mut pac,
-        &rules.block_domains,
-        &rules.block_cidrs,
-        "PROXY 127.0.0.1:9",
-    );
-    pac.push_str(&format!("  return \"{}\";\n}}\n", escape_js(proxy_chain)));
+    // A partial PAC translation could bypass a higher-priority engine rule.
+    if !rules.delegate_to_engine {
+        for group in rules.order.groups() {
+            let (domains, cidrs, action) = match group {
+                RouteGroup::Direct => (&rules.direct_domains, &rules.direct_cidrs, "DIRECT"),
+                RouteGroup::Block => (
+                    &rules.block_domains,
+                    &rules.block_cidrs,
+                    "PROXY 127.0.0.1:9",
+                ),
+                RouteGroup::Proxy => (
+                    &rules.proxy_domains,
+                    &rules.proxy_cidrs,
+                    proxy_chain.as_str(),
+                ),
+            };
+            append_rule_block(&mut pac, domains, cidrs, action);
+        }
+    }
+    let fallback = if rules.default_direct && !rules.delegate_to_engine {
+        "DIRECT"
+    } else {
+        &proxy_chain
+    };
+    pac.push_str(&format!("  return \"{}\";\n}}\n", escape_js(fallback)));
     pac
 }
 
@@ -117,9 +99,15 @@ fn append_rule_block(pac: &mut String, domains: &[String], cidrs: &[String], act
     pac.push_str("  }\n");
 }
 
-fn domain_condition(domain: &str) -> Option<String> {
+pub(super) fn domain_condition(domain: &str) -> Option<String> {
     let domain = domain.trim();
     if domain.is_empty() || domain.starts_with("geosite:") || domain.starts_with("regexp:") {
+        return None;
+    }
+    if let Some(keyword) = domain.strip_prefix("keyword:") {
+        return Some(format!("host.indexOf(\"{}\") >= 0", escape_js(keyword)));
+    }
+    if domain.contains(':') && !domain.starts_with("full:") && !domain.starts_with("domain:") {
         return None;
     }
     if let Some(domain) = domain.strip_prefix("full:") {
@@ -145,8 +133,8 @@ fn domain_condition(domain: &str) -> Option<String> {
     ))
 }
 
-fn cidr_condition(cidr: &str) -> Option<String> {
-    let (ip, prefix) = cidr.trim().split_once('/')?;
+pub(super) fn cidr_condition(cidr: &str) -> Option<String> {
+    let (ip, prefix) = cidr.trim().split_once('/').unwrap_or((cidr.trim(), "32"));
     let ip: std::net::Ipv4Addr = ip.parse().ok()?;
     let prefix: u32 = prefix.parse().ok()?;
     if prefix > 32 {
@@ -174,7 +162,8 @@ fn pac_proxy_host(host: &str) -> &str {
 }
 
 fn escape_js(value: &str) -> String {
-    value.replace('\\', "\\\\").replace('"', "\\\"")
+    let quoted = serde_json::to_string(value).expect("strings serialize to JSON");
+    quoted[1..quoted.len() - 1].to_owned()
 }
 
 #[cfg(test)]

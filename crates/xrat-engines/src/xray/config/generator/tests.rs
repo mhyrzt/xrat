@@ -687,7 +687,7 @@ fn xray_routing_honors_route_order_and_global_proxy_false() {
     let options = XrayGenOptions {
         routing: Some(XrayRoutingOptions {
             domain_strategy: "IPIfNonMatch".to_string(),
-            route_order: Some("block-proxy-direct".to_string()),
+            route_order: crate::routing::RouteOrder::parse(Some("block-proxy-direct")).unwrap(),
             global_proxy: false,
             direct: XrayRouteList {
                 domain: vec!["domain:direct.example".to_string()],
