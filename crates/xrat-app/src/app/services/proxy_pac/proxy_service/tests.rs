@@ -131,7 +131,7 @@ async fn machine_proxy_reads_owner_endpoints_and_policy_while_retaining_frontend
     ui.app_config.server.enabled = true;
     ui.app_config.server.port = 19444;
     ui.machine_client = Some(MachineClient::with_transport(transport.clone()));
-    let service = ProxyService::from_context(&ui);
+    let service = ProxyService::from_context(&ui).unwrap();
     assert_eq!(
         service.endpoints().await.unwrap(),
         active_endpoints(&owner.db).await.unwrap()

@@ -310,12 +310,17 @@ pac_allowed_hosts = ["localhost", "127.0.0.1", "::1"]
 # [routing] — direct/block rules for managed runtime sessions and PAC
 # -----------------------------------------------------------------
 # [routing]
+# # Optional named profile from [[routing.profiles]] to apply instead of inline rules.
+# active_profile = "Direct Russia"
 # # Xray/V2Ray domain strategy: "AsIs", "IPIfNonMatch", or "IPOnDemand".
 # # sing-box ignores domain_strategy.
 # domain_strategy = "IPIfNonMatch"
+# # Evaluation order of rule groups (e.g. "block-proxy-direct").
+# route_order = "block-proxy-direct"
+# # Route unmatched traffic via proxy (true) or directly (false).
+# global_proxy = true
 # # PAC inlines only curated domain entries and IPv4 CIDRs from domain/ip lists.
 # # geosite/geoip are Xray/V2Ray-only and are not expanded into PAC.
-# # Runtime direct rules precede block rules, so direct wins on overlap.
 # # Probe/test configs remain proxy-only.
 # # Send matching traffic directly (bypass the proxy).
 # [routing.direct]
@@ -329,6 +334,22 @@ pac_allowed_hosts = ["localhost", "127.0.0.1", "::1"]
 # ip = []
 # geosite = []
 # geoip = []
+# # Explicitly route matching traffic via proxy.
+# [routing.proxy]
+# domain = []
+# ip = []
+# geosite = []
+# geoip = []
+# # Named routing profiles managed via `xrat routing {import,use,clear,list,show,delete,export}`.
+# [[routing.profiles]]
+# name = "Direct Russia"
+# domain_strategy = "IPIfNonMatch"
+# route_order = "block-proxy-direct"
+# global_proxy = true
+# [routing.profiles.direct]
+# domain = ["domain:ru"]
+# geosite = ["category-ru"]
+# geoip = ["ru"]
 
 
 # -----------------------------------------------------------------

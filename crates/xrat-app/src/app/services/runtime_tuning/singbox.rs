@@ -247,11 +247,20 @@ pub(super) fn singbox_host_value(value: &DnsHostValue) -> crate::app::Result<Val
     }
 }
 
-pub(crate) fn build_singbox_routing_options(routing: &RoutingSettings) -> SingboxRoutingOptions {
-    SingboxRoutingOptions {
-        direct: singbox_route_list(&routing.direct),
-        block: singbox_route_list(&routing.block),
-    }
+pub(crate) fn build_singbox_routing_options(
+    routing: &RoutingSettings,
+) -> crate::app::Result<SingboxRoutingOptions> {
+    let effective = routing
+        .effective()
+        .map_err(crate::app::AppError::InvalidArgument)?;
+    Ok(SingboxRoutingOptions {
+        route_order: xrat_engines::routing::RouteOrder::parse(effective.route_order)
+            .map_err(crate::app::AppError::InvalidArgument)?,
+        global_proxy: effective.global_proxy,
+        direct: singbox_route_list(effective.direct),
+        block: singbox_route_list(effective.block),
+        proxy: singbox_route_list(effective.proxy),
+    })
 }
 
 fn singbox_route_list(routes: &RouteList) -> SingboxRouteList {

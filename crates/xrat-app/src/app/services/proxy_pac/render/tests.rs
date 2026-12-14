@@ -123,3 +123,39 @@ fn renders_ipv6_proxy_authorities_without_using_wildcard_destinations() {
     assert!(pac.contains("SOCKS5 [::1]:18200; PROXY [::1]:18201"));
     assert!(!pac.contains("[::]:"));
 }
+
+#[test]
+fn selective_pac_preserves_precedence_and_delegates_unrepresentable_rules() {
+    use crate::app::config::{RouteList, RoutingSettings};
+    let mut routing = RoutingSettings {
+        global_proxy: false,
+        route_order: Some("block-proxy-direct".into()),
+        block: RouteList {
+            domain: vec!["full:blocked.example.org".into()],
+            ..Default::default()
+        },
+        proxy: RouteList {
+            domain: vec!["full:proxy.example.org".into()],
+            ip: vec!["203.0.113.7".into()],
+            ..Default::default()
+        },
+        direct: RouteList {
+            domain: vec!["domain:example.org".into()],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let endpoints = PacEndpoints {
+        http: Some(("127.0.0.1".into(), 8080)),
+        socks: None,
+    };
+    let pac = render_pac(&endpoints, &PacRules::from_routing(&routing));
+    assert!(pac.find("blocked.example.org").unwrap() < pac.find("proxy.example.org").unwrap());
+    assert!(pac.find("PROXY 127.0.0.1:8080").unwrap() < pac.find("*.example.org").unwrap());
+    assert!(pac.contains(r#"isInNet(ip, "203.0.113.7", "255.255.255.255")"#));
+    assert!(pac.ends_with("return \"DIRECT\";\n}\n"));
+    routing.block.geosite.push("category-ads-all".into());
+    let delegated = render_pac(&endpoints, &PacRules::from_routing(&routing));
+    assert!(!delegated.contains("*.example.org"));
+    assert!(delegated.ends_with("return \"PROXY 127.0.0.1:8080\";\n}\n"));
+}

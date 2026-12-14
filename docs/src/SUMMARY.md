@@ -28,6 +28,7 @@
   - [daemon](02-cli/daemon.md)
   - [db](02-cli/db.md)
   - [rotate](02-cli/rotate.md)
+  - [routing](02-cli/routing.md)
   - [proxy](02-cli/proxy.md)
   - [mmdb](02-cli/mmdb.md)
   - [serve](02-cli/serve.md)

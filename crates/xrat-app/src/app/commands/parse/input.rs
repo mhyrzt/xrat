@@ -15,6 +15,10 @@ pub async fn run(args: &ParseArgs) -> crate::app::Result<()> {
         return Err(AppError::NoSupportedConfig);
     }
 
+    if inputs.len() == 1 && xrat_config::happ::is_happ_routing_link(&inputs[0].link) {
+        return print_happ_routing(&inputs[0].link, args.json, args.engine);
+    }
+
     if args.json && inputs.len() != 1 {
         return Err(AppError::InvalidArgument(
             "--json supports exactly one config link".to_string(),
@@ -135,4 +139,120 @@ fn to_engine_mode(engine: ParseEngine) -> EngineMode {
         ParseEngine::Xray => EngineMode::Xray,
         ParseEngine::SingBox => EngineMode::SingBox,
     }
+}
+
+fn print_happ_routing(
+    link: &str,
+    json_output: bool,
+    engine: ParseEngine,
+) -> crate::app::Result<()> {
+    let (action, payload) = xrat_config::happ::parse_happ_routing_link(link)
+        .map_err(|err| AppError::InvalidArgument(err.to_string()))?;
+
+    if json_output {
+        use crate::app::config::{RoutingProfile, RoutingSettings};
+        use crate::app::services::runtime_tuning::{
+            apply_xray_routing_options, build_singbox_routing_options,
+        };
+        let routing = RoutingSettings {
+            active_profile: Some(payload.name.clone()),
+            profiles: vec![RoutingProfile::from_happ_payload(&payload)],
+            ..Default::default()
+        };
+        let dummy_node = xrat_model::Node {
+            protocol: xrat_model::Protocol::Vless,
+            address: "127.0.0.1".to_string(),
+            port: 443,
+            username: None,
+            uuid: Some("00000000-0000-0000-0000-000000000000".to_string()),
+            password: None,
+            method: None,
+            network: "tcp".to_string(),
+            tls: None,
+            sni: None,
+            host: None,
+            path: None,
+            name: Some("test".to_string()),
+            extensions: None,
+            raw_config: String::new(),
+        };
+
+        let routing_json = match engine {
+            ParseEngine::SingBox => {
+                let options = build_singbox_routing_options(&routing)?;
+                let config = xrat_engines::singbox::generate_singbox_runtime_config(
+                    &dummy_node,
+                    Vec::new(),
+                    None,
+                    Some(&options),
+                )
+                .map_err(AppError::InvalidArgument)?;
+                serde_json::to_value(&config.route)?
+            }
+            ParseEngine::Auto | ParseEngine::Xray => {
+                let mut options = xrat_engines::xray::XrayGenOptions::default();
+                apply_xray_routing_options(&mut options, &routing)?;
+                let config = xrat_engines::xray::generate_runtime_config_for_inbounds_with_options(
+                    &dummy_node,
+                    Some(("127.0.0.1", 1080, false)),
+                    None,
+                    &options,
+                )
+                .map_err(AppError::InvalidArgument)?;
+                serde_json::to_value(&config.routing)?
+            }
+        };
+        println!("{}", serde_json::to_string_pretty(&routing_json)?);
+    } else {
+        let color = crate::app::commands::output::color_enabled();
+        println!(
+            "{}",
+            crate::app::commands::output::format_kv(
+                Some(&format!("Routing Profile: {}", payload.name)),
+                &[
+                    ("Action", format!("{action:?}")),
+                    ("Global Proxy", payload.global_proxy.to_string()),
+                    (
+                        "Route Order",
+                        payload.route_order.as_deref().unwrap_or("-").to_string()
+                    ),
+                    (
+                        "Domain Strategy",
+                        payload
+                            .domain_strategy
+                            .as_deref()
+                            .unwrap_or("-")
+                            .to_string()
+                    ),
+                    (
+                        "Direct Rules",
+                        format!(
+                            "{} sites, {} IPs",
+                            payload.direct_sites.len(),
+                            payload.direct_ip.len()
+                        )
+                    ),
+                    (
+                        "Block Rules",
+                        format!(
+                            "{} sites, {} IPs",
+                            payload.block_sites.len(),
+                            payload.block_ip.len()
+                        )
+                    ),
+                    (
+                        "Proxy Rules",
+                        format!(
+                            "{} sites, {} IPs",
+                            payload.proxy_sites.len(),
+                            payload.proxy_ip.len()
+                        )
+                    ),
+                ],
+                color,
+            )
+        );
+    }
+
+    Ok(())
 }

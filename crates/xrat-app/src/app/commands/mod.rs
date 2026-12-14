@@ -24,6 +24,7 @@ mod proxy;
 mod purge;
 mod resolve;
 mod rotate;
+pub(crate) mod routing;
 mod runtime_output;
 mod scan;
 mod serve;

@@ -405,10 +405,25 @@ pub(super) fn for_path(path: &str) -> Option<SettingHelp> {
             "Whole hours; values below 1 are treated as 1 hour.",
             "refresh_interval_hours = 24",
         ),
+        "routing.active_profile" => help(
+            "Selects a named routing profile from [[routing.profiles]] to override inline [routing] rules at runtime.",
+            "Name of a profile in [[routing.profiles]], or empty to use inline [routing] rules.",
+            "active_profile = \"Direct Russia\"",
+        ),
         "routing.domain_strategy" => help(
             "Controls when Xray/V2Ray routing resolves domain names to IP addresses. sing-box ignores this field.",
             "AsIs, IPIfNonMatch, or IPOnDemand.",
             "domain_strategy = \"IPIfNonMatch\"",
+        ),
+        "routing.route_order" => help(
+            "Controls the evaluation order of routing rule groups in managed sessions.",
+            "Hyphen-separated list of direct, block, and proxy (e.g., block-proxy-direct).",
+            "route_order = \"block-proxy-direct\"",
+        ),
+        "routing.global_proxy" => help(
+            "Routes unmatched traffic through the proxy outbound when true, or directly when false.",
+            "true or false.",
+            "global_proxy = true",
         ),
         "routing.direct.domain" => help(
             "Routes matching domains directly in managed sessions. Direct rules are evaluated before block rules.",
@@ -449,6 +464,26 @@ pub(super) fn for_path(path: &str) -> Option<SettingHelp> {
             "Blocks Xray/V2Ray GeoIP categories.",
             "Category names such as cn. Not yet supported by sing-box runtimes.",
             "geoip = [\"cn\"]",
+        ),
+        "routing.proxy.domain" => help(
+            "Routes matching domains through the proxy outbound in managed sessions.",
+            "Xray/V2Ray domain rules. sing-box supports bare keywords plus full:, domain:, keyword:, and regexp: forms.",
+            "domain = [\"domain:example.com\"]",
+        ),
+        "routing.proxy.ip" => help(
+            "Routes matching IP addresses or networks through the proxy outbound in managed sessions.",
+            "IP addresses or CIDRs. Xray-only forms such as geoip: and ext: must use Xray/V2Ray.",
+            "ip = [\"1.1.1.0/24\"]",
+        ),
+        "routing.proxy.geosite" => help(
+            "Routes Xray/V2Ray geosite categories through the proxy outbound.",
+            "Category names such as geolocation-!cn.",
+            "geosite = [\"geolocation-!cn\"]",
+        ),
+        "routing.proxy.geoip" => help(
+            "Routes Xray/V2Ray GeoIP categories through the proxy outbound.",
+            "Category names such as us.",
+            "geoip = [\"us\"]",
         ),
         "dns.final_resolver" => help(
             "Selects the fallback named DNS resolver.",

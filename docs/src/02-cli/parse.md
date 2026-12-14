@@ -71,4 +71,5 @@ Without `--json`, prints decoded node fields (protocol, address, port, network,
 TLS, SNI, etc.).
 
 With `--json`, prints the full Xray or sing-box runtime configuration JSON that
-would be generated for the parsed node.
+would be generated for the parsed node (or the generated routing section when
+parsing a `happ://routing/` deeplink).

@@ -21,7 +21,7 @@ mod testing;
 mod tui;
 
 pub(crate) use editor::{
-    ConfigEditSession, EditableSetting, SettingEffect, SettingKind, SettingValue,
+    ConfigEditSession, EditableSetting, SettingEffect, SettingKind, SettingValue, atomic_write,
     update_runtime_binary_path,
 };
 
@@ -45,7 +45,7 @@ pub use proxy::{
     RotationSettings, RuntimeSettings, ShadowsocksSettings, SniffingSettings, SocksSettings,
     TunAutoSetupMode, TunKillSwitchMode, TunSettings, TunSplitMode,
 };
-pub use routing::{RouteList, RoutingSettings};
+pub use routing::{RouteList, RoutingProfile, RoutingRulesRef, RoutingSettings};
 pub use secret::{SecretError, SecretString};
 pub use server::{ServerSettings, WebSettings, WebTransport};
 pub use subscriptions::SubscriptionSettings;

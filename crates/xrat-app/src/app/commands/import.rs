@@ -3,6 +3,22 @@ use crate::app::commands::progress::CliProgress;
 use crate::app::{context::AppContext, import};
 
 pub async fn run(context: &AppContext, args: &crate::cli::ImportArgs) -> crate::app::Result<()> {
+    if xrat_config::happ::is_happ_routing_link(&args.input) {
+        let imported = crate::app::services::routing_profiles::import_input(
+            context,
+            &args.input,
+            args.name.as_deref(),
+            false,
+            false,
+        )
+        .await?;
+        return crate::app::commands::routing::import::print_imported_profile(
+            &imported.profile,
+            imported.is_active,
+            crate::cli::ListFormat::Table,
+        );
+    }
+
     let progress = CliProgress::spinner(true, "importing subscription");
     let headers = args
         .headers

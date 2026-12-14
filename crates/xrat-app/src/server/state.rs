@@ -34,6 +34,8 @@ impl ServerState {
             .transpose()
             .map_err(crate::app::AppError::InvalidArgument)?
             .map(std::sync::Arc::new);
+        let pac_rules =
+            PacRules::try_from_routing(routing).map_err(crate::app::AppError::InvalidArgument)?;
         Ok(Self {
             context: None,
             web,
@@ -42,7 +44,7 @@ impl ServerState {
             api_key,
             pac_enabled: settings.pac_enabled,
             pac_allowed_hosts: settings.pac_allowed_hosts.clone(),
-            pac_rules: PacRules::from_routing(routing),
+            pac_rules,
         })
     }
 

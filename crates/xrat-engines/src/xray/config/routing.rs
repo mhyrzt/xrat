@@ -1,3 +1,4 @@
+use crate::routing::{RouteGroup, RouteOrder};
 use serde_json::json;
 
 use super::types::{Outbound, RoutingConfig, RoutingRule, XrayConfig};
@@ -5,8 +6,24 @@ use super::types::{Outbound, RoutingConfig, RoutingRule, XrayConfig};
 #[derive(Debug, Clone)]
 pub struct XrayRoutingOptions {
     pub domain_strategy: String,
+    pub route_order: RouteOrder,
+    pub global_proxy: bool,
     pub direct: XrayRouteList,
     pub block: XrayRouteList,
+    pub proxy: XrayRouteList,
+}
+
+impl Default for XrayRoutingOptions {
+    fn default() -> Self {
+        Self {
+            domain_strategy: String::new(),
+            route_order: RouteOrder::default(),
+            global_proxy: true,
+            direct: XrayRouteList::default(),
+            block: XrayRouteList::default(),
+            proxy: XrayRouteList::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -43,17 +60,43 @@ impl XrayRouteList {
 }
 
 pub(super) fn apply_runtime_routing(config: &mut XrayConfig, routing: Option<&XrayRoutingOptions>) {
-    let Some(routing) =
-        routing.filter(|routing| !routing.direct.is_empty() || !routing.block.is_empty())
-    else {
+    let Some(routing) = routing.filter(|routing| {
+        !routing.direct.is_empty()
+            || !routing.block.is_empty()
+            || !routing.proxy.is_empty()
+            || !routing.global_proxy
+    }) else {
         return;
     };
 
     let mut rules = Vec::new();
-    append_route_rules(&mut rules, &routing.direct, "direct");
-    append_route_rules(&mut rules, &routing.block, "block");
+    for group in routing.route_order.groups() {
+        let (routes, tag) = match group {
+            RouteGroup::Direct => (&routing.direct, "direct"),
+            RouteGroup::Block => (&routing.block, "block"),
+            RouteGroup::Proxy => (&routing.proxy, "proxy"),
+        };
+        append_route_rules(&mut rules, routes, tag);
+    }
+    if !routing.global_proxy {
+        rules.push(RoutingRule {
+            kind: "field".to_string(),
+            domain: None,
+            ip: None,
+            port: Some("0-65535".to_string()),
+            network: None,
+            inbound_tag: None,
+            process: None,
+            outbound_tag: "direct".to_string(),
+        });
+    }
 
-    if !routing.direct.is_empty() {
+    if (!routing.direct.is_empty() || !routing.global_proxy)
+        && !config
+            .outbounds
+            .iter()
+            .any(|outbound| outbound.tag == "direct")
+    {
         config.outbounds.push(Outbound {
             tag: "direct".to_string(),
             protocol: "freedom".to_string(),
@@ -62,7 +105,12 @@ pub(super) fn apply_runtime_routing(config: &mut XrayConfig, routing: Option<&Xr
             mux: None,
         });
     }
-    if !routing.block.is_empty() {
+    if !routing.block.is_empty()
+        && !config
+            .outbounds
+            .iter()
+            .any(|outbound| outbound.tag == "block")
+    {
         config.outbounds.push(Outbound {
             tag: "block".to_string(),
             protocol: "blackhole".to_string(),
@@ -224,7 +272,23 @@ pub fn enable_tun_split_routing(config: &mut XrayConfig, split: &XrayTunSplitOpt
             });
         }
     }
-    routing.rules.extend(split_rules);
+    if let Some(fallback_index) = routing.rules.iter().position(is_global_direct_fallback) {
+        routing
+            .rules
+            .splice(fallback_index..fallback_index, split_rules);
+    } else {
+        routing.rules.extend(split_rules);
+    }
+}
+
+fn is_global_direct_fallback(rule: &RoutingRule) -> bool {
+    rule.outbound_tag == "direct"
+        && rule.port.as_deref() == Some("0-65535")
+        && rule.domain.is_none()
+        && rule.ip.is_none()
+        && rule.network.is_none()
+        && rule.inbound_tag.is_none()
+        && rule.process.is_none()
 }
 
 pub(super) fn field_rule(

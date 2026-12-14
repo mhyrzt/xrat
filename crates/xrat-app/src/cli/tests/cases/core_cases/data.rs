@@ -78,6 +78,7 @@ fn parses_import_subcommand_with_global_flags() {
         | Command::Setup(_)
         | Command::Install(_)
         | Command::Manpage(_)
+        | Command::Routing(_)
         | Command::Tun(_)
         | Command::Gateway(_)
         | Command::Completions(_) => {
@@ -236,6 +237,7 @@ fn parses_add_subcommand() {
         | Command::Setup(_)
         | Command::Install(_)
         | Command::Manpage(_)
+        | Command::Routing(_)
         | Command::Tun(_)
         | Command::Gateway(_)
         | Command::Completions(_) => {
@@ -297,6 +299,7 @@ fn parses_list_subscriptions_alias() {
         | Command::Setup(_)
         | Command::Install(_)
         | Command::Manpage(_)
+        | Command::Routing(_)
         | Command::Tun(_)
         | Command::Gateway(_)
         | Command::Completions(_) => {
@@ -366,6 +369,7 @@ fn parses_list_config_filters() {
         | Command::Setup(_)
         | Command::Install(_)
         | Command::Manpage(_)
+        | Command::Routing(_)
         | Command::Tun(_)
         | Command::Gateway(_)
         | Command::Completions(_) => {

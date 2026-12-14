@@ -1,4 +1,5 @@
 use super::*;
+use crate::routing::{RouteGroup, RouteOrder};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SingboxConfig {
@@ -28,10 +29,25 @@ pub struct SingboxDnsConfig {
     pub reverse_mapping: Option<bool>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct SingboxRoutingOptions {
+    pub route_order: RouteOrder,
+    pub global_proxy: bool,
     pub direct: SingboxRouteList,
     pub block: SingboxRouteList,
+    pub proxy: SingboxRouteList,
+}
+
+impl Default for SingboxRoutingOptions {
+    fn default() -> Self {
+        Self {
+            route_order: RouteOrder::default(),
+            global_proxy: true,
+            direct: SingboxRouteList::default(),
+            block: SingboxRouteList::default(),
+            proxy: SingboxRouteList::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -565,30 +581,33 @@ pub(super) fn build_route(
     let mut rules = Vec::new();
     let mut rule_sets = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
-    append_route_rules(
-        &mut rules,
-        &mut rule_sets,
-        &mut seen,
-        &routing.direct,
-        "direct",
-        "routing.direct",
-    )?;
-    append_route_rules(
-        &mut rules,
-        &mut rule_sets,
-        &mut seen,
-        &routing.block,
-        "block",
-        "routing.block",
-    )?;
-    if rules.is_empty() {
+    for group in routing.route_order.groups() {
+        let (routes, tag) = match group {
+            RouteGroup::Direct => (&routing.direct, "direct"),
+            RouteGroup::Block => (&routing.block, "block"),
+            RouteGroup::Proxy => (&routing.proxy, "proxy"),
+        };
+        append_route_rules(
+            &mut rules,
+            &mut rule_sets,
+            &mut seen,
+            routes,
+            tag,
+            &format!("routing.{tag}"),
+        )?;
+    }
+    if rules.is_empty() && routing.global_proxy {
         return Ok(None);
     }
 
     Ok(Some(SingboxRoute {
         rules,
         rule_set: rule_sets,
-        final_outbound: "proxy".to_string(),
+        final_outbound: if routing.global_proxy {
+            "proxy".to_string()
+        } else {
+            "direct".to_string()
+        },
         default_domain_resolver: None,
         auto_detect_interface: None,
     }))

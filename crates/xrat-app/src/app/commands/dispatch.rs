@@ -23,6 +23,7 @@ pub async fn run(context: &AppContext, command: &Command) -> crate::app::Result<
         Command::Daemon(args) => daemon::run(context, args).await,
         Command::Db(args) => db::run(context, args).await,
         Command::Rotate(args) => rotate::run(context, args).await,
+        Command::Routing(args) => routing::run(context, args).await,
         Command::Proxy(args) => proxy::run(context, args).await,
         Command::Serve(args) => serve::run(context, args).await,
         Command::Webui(args) => serve::webui(context, args).await,

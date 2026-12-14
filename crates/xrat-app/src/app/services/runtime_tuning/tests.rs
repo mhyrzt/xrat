@@ -153,3 +153,60 @@ fn singbox_dns_mapping_rejects_advanced_hosts_and_unsupported_servers() {
             .contains("no safe modern sing-box mapping")
     );
 }
+
+#[test]
+fn runtime_routing_tuning_uses_active_profile() {
+    use crate::app::config::{RouteList, RoutingProfile, RoutingSettings};
+    use xrat_engines::xray::XrayGenOptions;
+
+    let routing = RoutingSettings {
+        active_profile: Some("RussiaDirect".to_string()),
+        domain_strategy: "AsIs".to_string(),
+        direct: RouteList {
+            domain: vec!["domain:inline.example".to_string()],
+            ..Default::default()
+        },
+        profiles: vec![RoutingProfile {
+            name: "RussiaDirect".to_string(),
+            domain_strategy: "IPIfNonMatch".to_string(),
+            route_order: Some("block-proxy-direct".to_string()),
+            global_proxy: false,
+            direct: RouteList {
+                domain: vec!["domain:ru".to_string()],
+                ip: vec!["10.0.0.0/8".to_string()],
+                geosite: vec!["category-ru".to_string()],
+                geoip: vec!["ru".to_string()],
+            },
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+
+    let mut xray_options = XrayGenOptions::default();
+    apply_xray_routing_options(&mut xray_options, &routing).expect("xray routing should resolve");
+    let xray_routing = xray_options
+        .routing
+        .expect("xray routing options should exist");
+    assert_eq!(xray_routing.domain_strategy, "IPIfNonMatch");
+    assert_eq!(
+        xray_routing.route_order,
+        xrat_engines::routing::RouteOrder::parse(Some("block-proxy-direct")).unwrap()
+    );
+    assert!(!xray_routing.global_proxy);
+    assert_eq!(xray_routing.direct.domain, vec!["domain:ru"]);
+    assert_eq!(xray_routing.direct.geosite, vec!["category-ru"]);
+
+    let singbox_routing =
+        build_singbox_routing_options(&routing).expect("singbox routing should resolve");
+    assert_eq!(
+        singbox_routing.route_order,
+        xrat_engines::routing::RouteOrder::parse(Some("block-proxy-direct")).unwrap()
+    );
+    assert!(!singbox_routing.global_proxy);
+    assert_eq!(singbox_routing.direct.domain, vec!["domain:ru"]);
+
+    let mut missing = routing.clone();
+    missing.active_profile = Some("Missing".to_string());
+    assert!(apply_xray_routing_options(&mut XrayGenOptions::default(), &missing).is_err());
+    assert!(build_singbox_routing_options(&missing).is_err());
+}

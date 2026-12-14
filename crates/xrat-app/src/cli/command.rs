@@ -4,8 +4,8 @@ use crate::cli::{
     AddArgs, CompletionsArgs, ConnectArgs, DaemonArgs, DbArgs, DeleteArgs, DisableArgs,
     DisconnectArgs, EnableArgs, GatewayArgs, GeoIpArgs, ImportArgs, InitArgs, InstallArgs,
     ListArgs, LogsArgs, ManpageArgs, ParseArgs, ProxyArgs, PurgeArgs, RestoreArgs, RotateArgs,
-    ScanArgs, ServeArgs, SetupArgs, ShowArgs, StatusArgs, TestArgs, TuiArgs, TunArgs, UpdateArgs,
-    UpgradeArgs, ValidateArgs, VersionArgs,
+    RoutingArgs, ScanArgs, ServeArgs, SetupArgs, ShowArgs, StatusArgs, TestArgs, TuiArgs, TunArgs,
+    UpdateArgs, UpgradeArgs, ValidateArgs, VersionArgs,
 };
 
 #[derive(Debug, Subcommand)]
@@ -54,6 +54,10 @@ pub enum Command {
     Db(DbArgs),
     #[command(about = "Control automatic proxy rotation scheduling via the daemon.")]
     Rotate(RotateArgs),
+    #[command(
+        about = "Manage named routing profiles, import happ:// deeplinks, and switch active routing rules."
+    )]
+    Routing(RoutingArgs),
     #[command(about = "Local proxy endpoints and host/session integration helpers.")]
     Proxy(ProxyArgs),
     #[command(about = "Start the local Axum HTTP API server.")]

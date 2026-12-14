@@ -46,7 +46,7 @@ pub async fn active_pac(db: &xrat_db::Database, rules: &PacRules) -> crate::app:
 }
 
 pub async fn context_pac(context: &crate::app::context::AppContext) -> crate::app::Result<String> {
-    super::ProxyService::from_context(context).pac().await
+    super::ProxyService::from_context(context)?.pac().await
 }
 
 #[cfg(test)]

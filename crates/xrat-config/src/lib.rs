@@ -1,4 +1,5 @@
 mod error;
+pub mod happ;
 mod import;
 mod line;
 mod normalize;

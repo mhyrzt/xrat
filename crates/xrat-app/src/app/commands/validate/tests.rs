@@ -120,6 +120,37 @@ fn rejects_invalid_tun_settings() {
 }
 
 #[test]
+fn validates_routing_route_order() {
+    let mut config = AppConfig::default();
+    config.routing.route_order = Some("block-proxy-direct".to_string());
+    assert!(errors_for(&config).is_empty());
+
+    config.routing.route_order = Some("block-unknown-direct".to_string());
+    let errors = errors_for(&config);
+    assert!(
+        find(&errors, "[routing].route_order")
+            .problem
+            .contains("block-unknown-direct")
+    );
+
+    config.routing.route_order = Some("block-block".to_string());
+    let errors = errors_for(&config);
+    assert!(
+        find(&errors, "[routing].route_order")
+            .problem
+            .contains("block-block")
+    );
+
+    config.routing.route_order = Some("  ".to_string());
+    let errors = errors_for(&config);
+    assert!(
+        find(&errors, "[routing].route_order")
+            .problem
+            .contains("unsupported")
+    );
+}
+
+#[test]
 fn rejects_invalid_routing_domain_strategy() {
     let mut config = AppConfig::default();
     config.routing.domain_strategy = "AlwaysIP".to_string();
@@ -129,6 +160,53 @@ fn rejects_invalid_routing_domain_strategy() {
 
     assert!(diagnostic.problem.contains("AlwaysIP"));
     assert!(diagnostic.fix.contains("IPIfNonMatch"));
+}
+
+#[test]
+fn validates_routing_profiles_and_active_profile() {
+    use crate::app::config::RoutingProfile;
+
+    let mut config = AppConfig::default();
+    config.routing.active_profile = Some("Missing".to_string());
+    let errors = errors_for(&config);
+    assert!(
+        find(&errors, "[routing].active_profile")
+            .problem
+            .contains("Missing")
+    );
+
+    config.routing.active_profile = Some("Bypass".to_string());
+    config.routing.profiles = vec![
+        RoutingProfile {
+            name: "Bypass".to_string(),
+            route_order: Some("invalid-order".to_string()),
+            ..Default::default()
+        },
+        RoutingProfile {
+            name: "Bypass".to_string(),
+            ..Default::default()
+        },
+        RoutingProfile {
+            name: "   ".to_string(),
+            ..Default::default()
+        },
+    ];
+    let errors = errors_for(&config);
+    assert!(
+        find(&errors, "[routing.profiles[0]].route_order")
+            .problem
+            .contains("invalid-order")
+    );
+    assert!(
+        find(&errors, "[routing.profiles[1]].name")
+            .problem
+            .contains("duplicate")
+    );
+    assert!(
+        find(&errors, "[routing.profiles[2]].name")
+            .problem
+            .contains("empty")
+    );
 }
 
 #[test]
