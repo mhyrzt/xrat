@@ -3,9 +3,11 @@ use super::*;
 #[component]
 pub(crate) fn SettingRow(
     setting: Setting,
+    constraint: Option<&'static str>,
     mut drafts: Signal<BTreeMap<String, String>>,
     saving: Signal<Option<String>>,
 ) -> Element {
+    let crate::Notice(mut notice) = use_context();
     let mut value = use_signal(|| {
         drafts
             .peek()
@@ -51,6 +53,14 @@ pub(crate) fn SettingRow(
                 ),
                 Label { html_for: control.clone(), "{setting.label}" }
                 code { "{setting.path}" }
+                if let Some(message) = constraint {
+                    p { class:"text-xs text-muted-foreground", "{message}" }
+                }
+                if setting.path == "routing.profiles.delete" {
+                    p { class:"text-xs text-muted-foreground", "Type the exact profile name to confirm deletion on save. Switch or clear the active profile first." }
+                } else if setting.path.ends_with(".clone") {
+                    p { class:"text-xs text-muted-foreground", "Enter a new name to duplicate the saved rules." }
+                }
                 Tooltip { class: "settings-effect block w-fit mt-[7px] mb-0 mx-0",
                     span {
                         class: "settings-effect-label inline-flex items-center text-[10px] text-muted-foreground rounded-[3px] gap-[5px] [&_svg]:w-[11px] [&_svg]:h-[11px]",
@@ -74,6 +84,27 @@ pub(crate) fn SettingRow(
                 "[&&_[data-name=SelectTrigger]]:[height:32px] [&&_[data-name=SelectTrigger]]:[font-size:12px] ",
             ),
                 match setting.kind.as_str() {
+                    "readonly" if setting.path.ends_with(".export") => rsx! {
+                        Button {
+                            variant: ButtonVariant::Ghost,
+                            onclick: move |_| {
+                                let link = value();
+                                spawn(async move {
+                                    notice.set(Some(match crate::components::clipboard::copy(&link).await {
+                                        Ok(()) => crate::Feedback::success("Copied saved Happ routing link".to_string()),
+                                        Err(error) => crate::Feedback::error(error),
+                                    }));
+                                });
+                            },
+                            "Copy Happ link"
+                        }
+                        input { id:control.clone(), class:"w-full font-mono text-xs", readonly:true, value:value() }
+                    },
+                    "readonly" => rsx! { output { id:control.clone(), class:"text-sm", "{value}" } },
+                    _ if setting.path == "routing.profiles.import" => rsx! {
+                        Textarea { id:control.clone(), value:value(), rows:3, disabled:saving().is_some(), oninput:move |event:FormEvent| value.set(event.value()) }
+                        p { class:"text-xs text-muted-foreground", "Paste JSON or a Happ link with a new name. An onadd link also activates the profile when saved." }
+                    },
                     "bool" => rsx! {
                         div { class: "settings-boolean flex items-center justify-end min-h-7 text-muted-foreground text-[11px] gap-2.5 narrow:justify-between",
                             span {
@@ -87,7 +118,7 @@ pub(crate) fn SettingRow(
                                 id: control.clone(),
                                 aria_label: setting.label.clone(),
                                 checked: value() == "true",
-                                disabled: saving().is_some(),
+                                disabled: saving().is_some() || constraint.is_some(),
                                 on_checked_change: move |checked: bool| value.set(checked.to_string()),
                             }
                         }
@@ -100,7 +131,7 @@ pub(crate) fn SettingRow(
                             options: setting
                                 .options
                                 .iter()
-                                .map(|option| FormSelectOption::new(option, option))
+                                .map(|option| FormSelectOption::new(option, if !option.is_empty() { option } else if setting.path=="routing.active_profile" { "Inline rules" } else { "Default · direct-block-proxy" }))
                                 .collect::<Vec<_>>(),
                         }
                     },
@@ -109,7 +140,7 @@ pub(crate) fn SettingRow(
                             id: control.clone(),
                             value: value(),
                             rows: 3,
-                            disabled: saving().is_some(),
+                            disabled: saving().is_some() || constraint.is_some(),
                             oninput: move |event: FormEvent| value.set(event.value()),
                         }
                         p { class: "settings-input-help text-muted-foreground text-[10px] leading-[1.6] mt-1.5 mb-0 mx-0",

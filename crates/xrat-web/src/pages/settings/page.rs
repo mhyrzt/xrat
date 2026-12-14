@@ -71,6 +71,24 @@ pub fn SettingsPage() -> Element {
             }
         }
     }
+    let current_value = |key: &str| {
+        drafts()
+            .get(key)
+            .cloned()
+            .or_else(|| {
+                data.as_ref()?
+                    .items
+                    .iter()
+                    .find(|field| field.path == key)
+                    .map(|field| field.value.clone())
+            })
+            .unwrap_or_default()
+    };
+    let active = current_value("routing.active_profile");
+    let singbox = current_value("runtime.engine") == "sing-box";
+    let constraint = |path| xrat_web::types::sniffing_constraint(path, current_value);
+    let route_constraint = constraint("runtime.sniffing.route_only");
+    let domains_constraint = constraint("runtime.sniffing.domains_excluded");
     let count: usize = groups.values().map(Vec::len).sum();
     rsx! {
         div { class: "settings-page flex min-h-0 w-full max-w-340 flex-col mx-auto [&_>_:not(.settings-layout)]:shrink-0",
@@ -115,6 +133,12 @@ pub fn SettingsPage() -> Element {
                             spawn(async move {
                                 match api::get::<Settings>("settings").await {
                                     Ok(data) => {
+                                        if settings.peek().as_ref().is_some_and(|previous| previous.revision != data.revision)
+                                            && drafts.peek().keys().any(|key|key.starts_with("routing.profiles.")) {
+                                            load_error.set("Profiles changed on disk. Discard profile drafts before reloading to avoid applying changes to the wrong profile.".into());
+                                            loading.set(false);
+                                            return;
+                                        }
                                         settings.set(Some(data));
                                         if !drafts.peek().is_empty() {
                                             notice
@@ -278,6 +302,9 @@ pub fn SettingsPage() -> Element {
                                 }
                             }
                         }
+                        if !active.is_empty() && (category()=="routing" || searching) {
+                            p { class:"mb-4 text-sm font-medium", "Profile {active} overrides the inline rules. Choose Inline rules to use them." }
+                        }
                         if groups.is_empty() {
                             EmptyState {
                                 title: "No settings found",
@@ -297,13 +324,25 @@ pub fn SettingsPage() -> Element {
                                         if searching {
                                             "{category_label(category_for(&group))} / "
                                         }
-                                        "{section_label(&group)}"
+                                        if group.starts_with("routing.profiles.") {
+                                            "{profile_heading(&group,&items)}"
+                                        } else {
+                                            "{section_label(&group)}"
+                                        }
                                     }
                                     span { "{items.len()} settings" }
+                                }
+                                if group == "runtime.sniffing" && singbox {
+                                    p { class:"px-4 py-3 text-sm text-muted-foreground", "For sing-box payload sniffing, enable Route only, clear excluded domains and choose http, tls or quic. Metadata only disables the sniff action." }
                                 }
                                 for setting in items {
                                     SettingRow {
                                         key: "{setting.path}:{data.revision}:{reset}",
+                                        constraint: match setting.path.as_str() {
+                                            "runtime.sniffing.route_only"=>route_constraint,
+                                            "runtime.sniffing.domains_excluded"=>domains_constraint,
+                                            _=>None,
+                                        },
                                         setting,
                                         drafts,
                                         saving,
@@ -319,5 +358,16 @@ pub fn SettingsPage() -> Element {
                 }
             }
         }
+    }
+}
+
+fn profile_heading(group: &str, items: &[Setting]) -> String {
+    let name = items
+        .first()
+        .and_then(|item| item.label.rsplit_once(" · "))
+        .map_or("Profile", |(name, _)| name);
+    match group.split('.').nth(3) {
+        Some(action) => format!("{name} · {action}"),
+        None => format!("Profile · {name}"),
     }
 }

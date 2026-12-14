@@ -33,6 +33,18 @@ operators can manage configurations and the runtime; administrators additionally
 manage users, settings, permanent deletions, and host actions. All accounts
 share one runtime; this is not an isolated multi-tenant proxy service.
 
+## Routing and sniffing
+
+Administrators can use **Settings → Routing** to import, select, inspect,
+edit, clone, export and delete [routing profiles](../02-cli/routing.md).
+Save pending edits before copying a profile. Check the saved and running names
+after restarting the daemon. Reconnecting alone keeps its old settings.
+
+Under **Settings → Runtime → Sniffing**, sing-box payload detection requires
+route-only mode, no excluded domains and at least one of HTTP, TLS and QUIC.
+Metadata-only mode omits the sing-box sniff action. Invalid combinations
+prevent the whole settings batch from being saved.
+
 ## Navigation
 
 Collapse the desktop sidebar to an icon rail using its panel toggle; click the

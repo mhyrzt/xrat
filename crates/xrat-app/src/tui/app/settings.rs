@@ -4,6 +4,23 @@ use super::{SettingsEditState, SettingsModalState, SettingsPane, TuiApp};
 use crate::app::config::{SettingKind, SettingValue};
 
 impl SettingsModalState {
+    fn sniffing_locked(&mut self, index: usize) -> bool {
+        let reason =
+            xrat_web::types::sniffing_constraint(&self.session.settings[index].path, |path| {
+                self.session
+                    .settings
+                    .iter()
+                    .find(|setting| setting.path == path)
+                    .map(|field| field.value.edit_text())
+                    .unwrap_or_default()
+            });
+        if let Some(message) = reason {
+            self.error = None;
+            self.notice = Some(message.into());
+        }
+        reason.is_some()
+    }
+
     pub(crate) fn sections(&self) -> Vec<String> {
         self.session
             .sections(&self.query)
@@ -46,7 +63,7 @@ impl SettingsModalState {
             .copied()
     }
 
-    fn clamp_selection(&mut self) {
+    pub(crate) fn clamp_selection(&mut self) {
         let sections = self.sections();
         self.section_index = self.section_index.min(sections.len().saturating_sub(1));
         let fields = self.visible_setting_indices();
@@ -210,8 +227,28 @@ impl TuiApp {
         let Some(setting_index) = modal.selected_setting_index() else {
             return;
         };
+        if modal.sniffing_locked(setting_index) {
+            return;
+        }
         let setting = &mut modal.session.settings[setting_index];
         match &setting.kind {
+            SettingKind::ReadOnly => {
+                use crate::app::ports::Clipboard;
+                if setting.path.ends_with(".export") {
+                    match crate::app::services::clipboard::ArboardClipboard
+                        .copy_text(&setting.value.edit_text())
+                    {
+                        Ok(()) => {
+                            modal.error = None;
+                            modal.notice = Some("Copied saved Happ routing link".into());
+                        }
+                        Err(error) => modal.error = Some(error.to_string()),
+                    }
+                } else {
+                    modal.notice = Some(setting.value.edit_text());
+                }
+                return;
+            }
             SettingKind::Bool => {
                 setting.toggle();
             }
@@ -246,6 +283,9 @@ impl TuiApp {
         let Some(setting_index) = modal.selected_setting_index() else {
             return;
         };
+        if modal.sniffing_locked(setting_index) {
+            return;
+        }
         if !modal.session.settings[setting_index].cycle_enum(direction)
             && matches!(
                 modal.session.settings[setting_index].value,

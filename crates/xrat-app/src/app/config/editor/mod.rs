@@ -1,5 +1,6 @@
 mod help;
 mod prelude;
+mod profiles;
 mod session;
 mod types;
 mod values;

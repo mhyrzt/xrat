@@ -12,8 +12,11 @@ pub async fn get(
 ) -> ServerResult<Json<Settings>> {
     require_admin(&principal)?;
     let context = web(&state)?.context.as_ref().ok_or(ServerError::NotFound)?;
-    let editor = ConfigEditSession::open(&context.runtime_paths.config_path)
+    let mut editor = ConfigEditSession::open(&context.runtime_paths.config_path)
         .map_err(ServerError::InvalidQuery)?;
+    if !context.is_machine_client() {
+        editor.refresh_policy(context).await;
+    }
     let items = editor
         .settings
         .iter()
@@ -21,6 +24,7 @@ pub async fn get(
         .filter(|setting| context.allows_setting(&setting.path))
         .map(|setting| {
             let (kind, options) = match &setting.kind {
+                SettingKind::ReadOnly => ("readonly", vec![]),
                 SettingKind::Secret => ("secret", vec![]),
                 SettingKind::Bool => ("bool", vec!["true".into(), "false".into()]),
                 SettingKind::Enum(values) => ("enum", values.clone()),
@@ -135,7 +139,11 @@ async fn save_changes(
             }
         }
     }
-    let outcome = editor.save().map_err(ServerError::InvalidQuery)?;
+    let owned_context = context.clone();
+    let outcome = tokio::task::spawn_blocking(move || editor.save_checked(Some(&owned_context)))
+        .await
+        .map_err(|_| ServerError::InvalidQuery("Settings validation interrupted".into()))?
+        .map_err(ServerError::InvalidQuery)?;
     for path in &outcome.changed_paths {
         audit(
             state,

@@ -961,3 +961,97 @@ mod sharing;
 
 mod bootstrap;
 mod imports;
+
+#[tokio::test]
+async fn settings_routing_library_accepts_data_only_and_honors_revisions() {
+    let (router, state) = fixture().await;
+    let config = &state
+        .web
+        .as_ref()
+        .unwrap()
+        .context
+        .as_ref()
+        .unwrap()
+        .runtime_paths
+        .config_path;
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    std::fs::write(config, "").unwrap();
+    let (cookie, me) = login(&router, "admin", fixture_admin_password()).await;
+    let get = || async {
+        let response = request(
+            &router,
+            "/api/v1/settings",
+            "GET",
+            serde_json::Value::Null,
+            &cookie,
+            "",
+            "",
+        )
+        .await;
+        serde_json::from_slice::<xrat_web::types::Settings>(
+            &to_bytes(response.into_body(), 1_048_576).await.unwrap(),
+        )
+        .unwrap()
+    };
+    let initial = get().await;
+    let file = config.with_extension("json");
+    std::fs::write(&file, r#"{"Name":"Local"}"#).unwrap();
+    let post = |revision: String, path: &str, value: &str| {
+        request(
+            &router,
+            "/api/v1/settings",
+            "POST",
+            serde_json::json!({"revision":revision,"path":path,"value":value}),
+            &cookie,
+            &me.csrf_token,
+            "http://127.0.0.1:18203",
+        )
+    };
+    let import = "routing.profiles.import";
+    assert!(
+        !post(initial.revision.clone(), import, file.to_str().unwrap())
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        post(initial.revision.clone(), import, r#"{"Name":"Home"}"#)
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        !post(initial.revision, import, r#"{"Name":"Other"}"#)
+            .await
+            .status()
+            .is_success()
+    );
+    let saved = get().await;
+    assert!(
+        saved
+            .items
+            .iter()
+            .any(|field| field.path == "routing.active_profile"
+                && field.options.contains(&"Home".to_string()))
+    );
+    let export = "routing.profiles.0.export";
+    assert!(
+        saved
+            .items
+            .iter()
+            .any(|field| field.path == export && field.value.starts_with("happ://routing/add/"))
+    );
+    assert!(
+        !post(saved.revision.clone(), export, "overwrite")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(
+        post(saved.revision, "routing.profiles.delete", "Home")
+            .await
+            .status()
+            .is_success()
+    );
+    assert!(!get().await.items.iter().any(|field| field.path == export));
+}
