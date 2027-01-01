@@ -152,10 +152,7 @@ fn check_or_remove(
         .filter(|rule| rule["priority"] == 4200 || references_table(rule))
         .collect();
     let routes = table_routes()?;
-    if claiming
-        .as_slice()
-        .iter()
-        .any(|rule| **rule != expected_rule)
+    if claiming.iter().any(|rule| **rule != expected_rule)
         || claiming.len() > 1
         || routes.iter().any(|route| {
             *route != capture_route && *route != terminal_route && !local_routes.contains(route)

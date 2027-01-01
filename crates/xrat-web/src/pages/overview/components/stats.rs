@@ -57,7 +57,7 @@ pub fn health(configs: &[ConfigRow], metric: LatencyMetric) -> Health {
             result.samples += 1;
         }
     }
-    result.average = (result.samples > 0).then(|| total / result.samples as f64);
+    result.average = (result.samples > 0).then_some(total / result.samples as f64);
     result
 }
 
