@@ -5,6 +5,13 @@ both Xray-core and sing-box engines.
 
 ## Overview
 
+Share links are normalized before parsing: HTML-escaped (`&amp;`, `&#38;`) and
+JSON-escaped (`\u0026`) separators are converted back to `&` so subscription
+encodings do not collapse an entire query string into one extension value.
+`ss://` links that use a UUID userinfo together with VLESS query parameters are
+recovered as VLESS configs because some subscriptions mislabel them. Existing
+SQLite/PostgreSQL rows with escaped links are repaired during schema backfill.
+
 The config generation pipeline:
 
 1. **Node** (domain model) → Protocol-specific mapping → JSON config
@@ -254,19 +261,25 @@ Hysteria2 maps to Xray's `hysteria` outbound with `settings.version = 2`,
 `settings.address`, and `settings.port`. The stream uses Hysteria transport,
 TLS, and `hysteriaSettings` with `version = 2` and the URI authentication
 password. Xray 26.3.27 uses `streamSettings.network = "hysteria"`; the newer
-compatibility target uses `streamSettings.method = "hysteria"`. SNI, ALPN,
-`insecure`, and ECH map to TLS settings when the selected Xray version supports
-them. `pinSHA256` maps to `pinnedPeerCertSha256` only on the patched prerelease
-compatibility target; stable v26.3.27 is rejected for this field. Obfuscation,
+compatibility target uses `streamSettings.method = "hysteria"`. Compatibility is
+selected by parsing the reported Xray version and comparing against 26.7.28, not
+by exact banner matching. SNI, ALPN, ECH, and `pinSHA256`/`pcs` map to TLS
+settings when the selected Xray version supports them. On modern Xray,
+legacy `allowInsecure`/`insecure` flags are accepted and ignored because the
+field was removed from the engine; stable v26.3.27 still emits it. Obfuscation,
 bandwidth, and unknown URI options fail config generation rather than being
 silently discarded.
 
 ### Stream Settings
 
 Generated based on node fields. A shared extension resolver removes a parameter
-only when the protocol, security, or transport builder consumes and validates
-it. Generation fails if anything remains, preventing a newly preserved query
-parameter from being silently omitted or used by the wrong transport.
+when the protocol, security, or transport builder consumes it; known legacy and
+metadata parameters (`packetEncoding`, `eh`, `dialMode`, `quicSecurity`,
+`fragment`, and similar vendor fields) are ignored. Malformed optional JSON
+containers (`extra`, `fm`, `headers`, `xmux`) are logged and ignored so one bad
+vendor extension does not discard an otherwise usable link. Unknown parameters
+that may affect wire behavior still fail generation rather than being silently
+omitted.
 
 ```rust
 fn build_stream_settings(node: &Node) -> Result<Option<StreamSettings>, String> {
@@ -335,8 +348,10 @@ fn build_stream_settings(node: &Node) -> Result<Option<StreamSettings>, String> 
 }
 ```
 
-WebSocket links accept legacy `headerType=none` (or an empty value) as a no-op;
-other header types remain unsupported.
+WebSocket, XHTTP, and raw TCP links accept legacy neutral header values
+(`""`, `none`, and `tcp`) as a no-op; raw TCP retains HTTP header obfuscation
+for `headerType=http`. The transport `type` parameter is not treated as an
+alias for `headerType`.
 
 #### REALITY Settings
 
@@ -345,7 +360,8 @@ Built when `security=reality`, using preserved extensions (`pbk`/`password`,
 
 Legacy `allowInsecure`/`insecure` flags on REALITY links are validated as
 booleans and ignored. They do not disable REALITY authentication or generate TLS
-settings. Conflicting aliases and malformed values are rejected.
+settings. Conflicting aliases and malformed values are rejected. Percent-encoded
+`spx` values are decoded once before emission.
 
 ```json
 {
@@ -370,8 +386,10 @@ settings. Conflicting aliases and malformed values are rejected.
 
 The xhttp builder merges compatibility padding aliases, the official JSON
 `extra` object, and known camelCase flat parameters in that order. Nested
-unknown fields remain intact for forward compatibility. Outer `host`, `path`,
-and `mode` are authoritative; conflicting copies inside `extra` are rejected.
+unknown fields remain intact for forward compatibility; integral floating-point
+numbers are normalized to integers for Xray integer fields. Outer `host`,
+`path`, and `mode` are authoritative; conflicting nested copies are dropped in
+favor of the outer link parameter.
 
 ```json
 {

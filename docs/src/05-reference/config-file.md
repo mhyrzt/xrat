@@ -137,7 +137,7 @@ restore_connection_on_start = false
 | Field                         | Type    | Default | Description                                                                                                      |
 | ----------------------------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `engine`                      | enum    | `xray`  | Managed runtime engine. Hy2 uses Xray or sing-box as configured; V2Ray rejects Hy2.                              |
-| `xray_compatibility`          | enum    | `auto`  | Xray schema target. `auto` detects v26.7.28 prerelease; explicit `stable`/`prerelease` overrides detection.       |
+| `xray_compatibility`          | enum    | `auto`  | Xray schema target. `auto` detects Xray versions at or above 26.7.28; explicit `stable`/`prerelease` overrides detection.       |
 | `replace_active_session`      | boolean | `true`  | Auto-disconnect on new connect                                                                                   |
 | `restore_connection_on_start` | boolean | `false` | Reconnect the last managed profile after a graceful daemon shutdown and restart.                                  |
 
