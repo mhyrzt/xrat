@@ -2,7 +2,7 @@ use xrat_sdk::{config::parse_link, engines::xray};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let link = std::env::args().nth(1).unwrap_or_else(|| {
-        "vless://11111111-1111-1111-1111-111111111111@example.com:443#edge".into()
+        "vless://11111111-1111-1111-1111-111111111111@example.com:443?security=tls#edge".into()
     });
     let node = parse_link(&link)?.ok_or("link contains no node")?;
     let options = xray::XrayGenOptions::default();

@@ -7,7 +7,7 @@ use xrat_sdk::{
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let node = parse_link("vless://11111111-1111-1111-1111-111111111111@example.com:443#edge")?
+    let node = parse_link("vless://11111111-1111-1111-1111-111111111111@example.com:443?security=tls#edge")?
         .ok_or("expected a node")?;
     let normalized = serde_json::to_value(&node)?;
     assert_eq!(normalized["address"], "example.com");
