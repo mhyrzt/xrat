@@ -1,57 +1,24 @@
-## NapsternetV NPVT/NPVS decryption and import
+## Decode-only NPVT/NPVS Web UI tool
 
-XRAT can now decrypt NapsternetV `.npvt` and `.npvs` files directly in Rust
-and import the extracted configurations. The decoder supports NPVT white-box
-AES files, NPVS Open (`NPVO1` and `npvs1:` sentinel values), Gen-1 and Gen-2
-envelopes with app-key or password unlocking, and base64/plain-text fallbacks.
+The Web UI **Tools → NPVT/NPVS decrypter** now only decrypts and displays
+decoded links, raw blocks, and creator messages. It no longer imports configs
+automatically. A **Copy decoded** button copies the combined decoded links and
+raw blocks. Use the normal **Import configurations** dialog or CLI import when
+you want to add decoded configs to Configs.
 
-Import encrypted files from the CLI, the TUI, or the Web UI:
+Pasted base64 `NPVO1` content is now detected correctly alongside uploaded
+files, links, and other supported NPVT/NPVS formats.
 
-```bash
-xrat import ./provider.npvs
-xrat import ./provider.npvt --name "Provider"
-xrat import ./locked.npvs --password 'file-password'
-xrat add ./single-config.npvs
-```
+## Faster Web UI loading
 
-When an import URL points to a downloadable `.npvs` or `.npvt` file, XRAT
-downloads it first, then detects, decodes, and imports the configurations.
-Imports are parsed and validated before persistence, so a wrong password or
-damaged file does not partially change the catalog. Passwords are one-shot and
-are not stored for future subscription refreshes.
+Static browser assets are now compressed with gzip when supported by the
+browser and cached with ETag revalidation, so repeat page loads use lightweight
+`304 Not Modified` responses instead of re-downloading the WebAssembly bundle.
 
-The standard configuration Import dialog now accepts binary NPVT/NPVS files,
-pasted links or encoded content, and an optional password field.
+- `xrat_web_bg.wasm` drops from about 5 MB to about 1.3 MB with gzip
+- The inlined Web UI HTML/CSS drops from about 182 KB to about 29 KB with gzip
+- API responses keep `Cache-Control: no-store`
+- Static asset requests no longer create database API events
 
-## Web UI NPVT/NPVS decrypter tool
-
-The Web UI **Tools** section adds **NPVT/NPVS decrypter** at
-`/ui/tools/napsternet`. Upload an `.npvt`/`.npvs` file, paste encoded content,
-or provide a downloadable link. XRAT downloads when needed and decodes the
-input without importing anything. An optional password field is available, and
-the result shows decoded links, raw blocks, and creator messages with a copy
-button. Use the normal Import dialog when you want to import the files into
-Configs.
-
-## SSH links and native OpenSSH runtime
-
-`ssh://` share links are now parsed and imported, including links produced by
-the NPVT/NPVS decrypter. SSH profiles run with the host's native OpenSSH `ssh`
-client using dynamic SOCKS forwarding rather than Xray, V2Ray, or sing-box.
-
-SSH profiles support the local SOCKS inbound and TCP forwarding. XRAT reports
-clear errors when an SSH profile is combined with unsupported options such as
-HTTP/Shadowsocks inbounds, TUN, kill switch, or route-policy preview. Unix hosts
-can use OpenSSH askpass for password authentication; key or agent authentication
-works without storing a password.
-
-## Documentation
-
-README and protocol/import/Web UI docs cover the new decrypter, password
-behavior, and SSH limitations. The decoder is a Rust port of
-[NPVT-NPVS-Decrypter](https://github.com/aminbaghaeidev/NPVT-NPVS-Decrypter)
-with its bundled lookup tables.
-
-[Import guide](https://github.com/mhyrzt/xrat/blob/v0.38.0/docs/src/02-cli/import.md)
-· [Protocol details](https://github.com/mhyrzt/xrat/blob/v0.38.0/docs/src/05-reference/protocols.md)
-· [Full changelog](https://github.com/mhyrzt/xrat/compare/v0.37.1...v0.38.0)
+[Web UI guide](https://github.com/mhyrzt/xrat/blob/v0.38.1/docs/src/03-features/web-ui.md)
+· [Full changelog](https://github.com/mhyrzt/xrat/compare/v0.38.0...v0.38.1)
