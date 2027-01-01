@@ -56,15 +56,19 @@ pub(crate) fn detect_xray_compatibility_with_spawner(
     match policy {
         XrayCompatibilityPolicy::Stable => XrayCompatibilityTarget::StableV26_3_27,
         XrayCompatibilityPolicy::Prerelease => XrayCompatibilityTarget::PrereleaseV26_7_28,
-        XrayCompatibilityPolicy::Auto => Command::with_spawner(binary_path, spawner.clone())
-            .arg("version")
-            .output()
-            .ok()
-            .filter(|output| output.status.success())
-            .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
-            .filter(|version| version.contains("26.7.28"))
-            .map(|_| XrayCompatibilityTarget::PrereleaseV26_7_28)
+        XrayCompatibilityPolicy::Auto => xray_binary_version_with_spawner(binary_path, spawner)
+            .map(compatibility_for_version)
             .unwrap_or(XrayCompatibilityTarget::StableV26_3_27),
+    }
+}
+
+pub(crate) const XRAY_MODERN_MIN_VERSION: (u32, u32, u32) = (26, 7, 28);
+
+pub(crate) fn compatibility_for_version(version: (u32, u32, u32)) -> XrayCompatibilityTarget {
+    if version >= XRAY_MODERN_MIN_VERSION {
+        XrayCompatibilityTarget::PrereleaseV26_7_28
+    } else {
+        XrayCompatibilityTarget::StableV26_3_27
     }
 }
 

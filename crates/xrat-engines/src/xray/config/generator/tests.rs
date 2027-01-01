@@ -284,24 +284,136 @@ fn official_share_link_security_extensions_generate_runtime_fields() {
 }
 
 #[test]
-fn malformed_finalmask_and_removed_allow_insecure_fail_explicitly() {
+fn optional_malformed_json_and_modern_allow_insecure_are_ignored() {
     let malformed = parse_link(
-        "vless://00000000-0000-0000-0000-000000000001@example.com:443?type=raw&fm=not-json",
+        "vless://00000000-0000-0000-0000-000000000001@example.com:443?type=raw&security=tls&fm=not-json",
     )
     .unwrap()
     .unwrap();
-    let error = generate_probe_config(&malformed, 1080).unwrap_err();
-    assert!(error.contains("link parameter \"fm\" must contain valid JSON"));
+    let config = generate_probe_config(&malformed, 1080).unwrap();
+    let stream = serde_json::to_value(&config.outbounds[0].stream_settings).unwrap();
+    assert!(stream.get("finalmask").is_none());
 
-    let insecure = parse_link("vless://00000000-0000-0000-0000-000000000001@example.com:443?type=raw&security=tls&allowInsecure=1")
-        .unwrap()
-        .unwrap();
+    let insecure = parse_link(
+        "vless://00000000-0000-0000-0000-000000000001@example.com:443?type=raw&security=tls&allowInsecure=1",
+    )
+    .unwrap()
+    .unwrap();
+    let modern = XrayGenOptions {
+        compatibility: XrayCompatibilityTarget::PrereleaseV26_7_28,
+        ..Default::default()
+    };
+    let config = generate_probe_config_with_options(&insecure, 1080, &modern).unwrap();
+    let stream = serde_json::to_value(&config.outbounds[0].stream_settings).unwrap();
+    assert!(stream["tlsSettings"].get("allowInsecure").is_none());
+
+    let stable = generate_probe_config(&insecure, 1080).unwrap();
+    let stream = serde_json::to_value(&stable.outbounds[0].stream_settings).unwrap();
+    assert_eq!(stream["tlsSettings"]["allowInsecure"], true);
+}
+
+#[test]
+fn escaped_links_generate_complete_reality_configs() {
+    let link = "vless://00000000-0000-0000-0000-000000000001@example.com:443?type=tcp&amp;security=reality&amp;pbk=public-key&amp;sid=abcd&amp;fp=chrome&amp;sni=cdn.example.com&amp;flow=xtls-rprx-vision#Escaped";
+    let node = parse_link(link).unwrap().unwrap();
+    let config = generate_probe_config(&node, 1080).unwrap();
+    let outbound = serde_json::to_value(&config.outbounds[0]).unwrap();
+    assert_eq!(outbound["streamSettings"]["security"], "reality");
+    assert_eq!(
+        outbound["streamSettings"]["realitySettings"]["password"],
+        "public-key"
+    );
+    assert_eq!(
+        outbound["settings"]["vnext"][0]["users"][0]["flow"],
+        "xtls-rprx-vision"
+    );
+}
+
+#[test]
+fn plaintext_vless_is_rejected_for_public_addresses_but_allowed_privately() {
+    let public = parse_link(
+        "vless://00000000-0000-0000-0000-000000000001@example.com:443?type=tcp&security=none",
+    )
+    .unwrap()
+    .unwrap();
+    let error = generate_probe_config(&public, 1080).unwrap_err();
+    assert!(error.contains("VLESS without TLS or encryption"), "{error}");
+
+    let encrypted = parse_link(
+        "vless://00000000-0000-0000-0000-000000000001@example.com:443?type=tcp&security=none&encryption=mlkem768x25519plus.native.0rtt.key",
+    )
+    .unwrap()
+    .unwrap();
+    generate_probe_config(&encrypted, 1080).unwrap();
+
+    let private = parse_link(
+        "vless://00000000-0000-0000-0000-000000000001@127.0.0.1:443?type=tcp&security=none",
+    )
+    .unwrap()
+    .unwrap();
+    generate_probe_config(&private, 1080).unwrap();
+}
+
+#[test]
+fn legacy_and_noop_parameters_are_consumed_or_mapped() {
+    let link = concat!(
+        "vless://00000000-0000-0000-0000-000000000001@example.com:443?type=ws",
+        "&security=tls&packetEncoding=xudp&packet-encoding=xudp&eh=1&dialMode=auto",
+        "&quicSecurity=none&fragment=1&al=1&Telegram=1&mode=auto",
+        "&allowinsecure=1&skip-cert-verify=true&alpn=h2&pinSHA256=abc",
+        "&headerType=&headers=%7B%22X-Test%22%3A%22yes%22%7D#Legacy"
+    );
+    let node = parse_link(link).unwrap().unwrap();
     let options = XrayGenOptions {
         compatibility: XrayCompatibilityTarget::PrereleaseV26_7_28,
         ..Default::default()
     };
-    let error = generate_probe_config_with_options(&insecure, 1080, &options).unwrap_err();
-    assert!(error.contains("allowInsecure is not supported"));
+    let config = generate_probe_config_with_options(&node, 1080, &options).unwrap();
+    let stream = serde_json::to_value(&config.outbounds[0].stream_settings).unwrap();
+    assert_eq!(stream["tlsSettings"]["alpn"], serde_json::json!(["h2"]));
+    assert_eq!(stream["tlsSettings"]["pinnedPeerCertSha256"], json!("abc"));
+    assert_eq!(stream["wsSettings"]["headers"]["X-Test"], "yes");
+    assert!(stream["tlsSettings"].get("allowInsecure").is_none());
+}
+
+#[test]
+fn raw_header_type_accepts_empty_none_and_tcp_without_conflicting_type() {
+    for header_type in ["", "none", "tcp"] {
+        let node = parse_link(&format!(
+            "vless://test-uuid@example.com:443?type=tcp&security=tls&headerType={header_type}"
+        ))
+        .unwrap()
+        .unwrap();
+        let config = generate_probe_config(&node, 1080).unwrap();
+        let stream = serde_json::to_value(&config.outbounds[0].stream_settings).unwrap();
+        assert!(stream.get("rawSettings").is_none());
+    }
+}
+
+#[test]
+fn reality_spider_x_and_xhttp_metadata_are_normalized() {
+    let reality = parse_link(
+        "vless://test-uuid@example.com:443?type=tcp&security=reality&pbk=key&spx=%252Fpath",
+    )
+    .unwrap()
+    .unwrap();
+    let config = generate_probe_config(&reality, 1080).unwrap();
+    let stream = serde_json::to_value(&config.outbounds[0].stream_settings).unwrap();
+    assert_eq!(stream["realitySettings"]["spiderX"], "/path");
+
+    let xhttp = parse_link(
+        "vless://test-uuid@example.com:443?type=xhttp&security=tls&mode=packet-up&path=%2Fouter&extra=%7B%22mode%22%3A%22stream-one%22%2C%22path%22%3A%22%2Finner%22%2C%22xmux%22%3A%7B%22hKeepAlivePeriod%22%3A5.0%7D%7D",
+    )
+    .unwrap()
+    .unwrap();
+    let config = generate_probe_config(&xhttp, 1080).unwrap();
+    let stream = serde_json::to_value(&config.outbounds[0].stream_settings).unwrap();
+    assert_eq!(stream["xhttpSettings"]["mode"], "packet-up");
+    assert_eq!(stream["xhttpSettings"]["path"], "/outer");
+    let extra = &stream["xhttpSettings"]["extra"];
+    assert_eq!(extra["xmux"]["hKeepAlivePeriod"], 5);
+    assert!(extra.get("mode").is_none());
+    assert!(extra.get("path").is_none());
 }
 
 #[test]
@@ -1054,8 +1166,9 @@ fn vless_xhttp_link_merges_alias_extra_and_canonical_parameters() {
 #[test]
 fn xhttp_padding_aliases_are_supported_individually() {
     for parameter in ["x_padding%20bytes", "x_padding_bytes", "xPaddingBytes"] {
-        let link =
-            format!("vless://test-uuid@example.com:443?type=xhttp&{parameter}=100-200#XHTTP");
+        let link = format!(
+            "vless://test-uuid@example.com:443?type=xhttp&security=tls&{parameter}=100-200#XHTTP"
+        );
         let node = parse_link(&link).unwrap().unwrap();
         let config = generate_probe_config(&node, 10808).unwrap();
         let json = serde_json::to_value(config).unwrap();
@@ -1068,14 +1181,15 @@ fn xhttp_padding_aliases_are_supported_individually() {
 
 #[test]
 fn xhttp_ignores_neutral_legacy_header_type() {
-    let baseline = parse_link("vless://test-uuid@example.com:443?type=xhttp#XHTTP")
+    let baseline = parse_link("vless://test-uuid@example.com:443?type=xhttp&security=tls#XHTTP")
         .unwrap()
         .unwrap();
     let baseline = serde_json::to_value(generate_probe_config(&baseline, 10808).unwrap()).unwrap();
 
     for header_type in ["", "none"] {
-        let link =
-            format!("vless://test-uuid@example.com:443?type=xhttp&headerType={header_type}#XHTTP");
+        let link = format!(
+            "vless://test-uuid@example.com:443?type=xhttp&security=tls&headerType={header_type}#XHTTP"
+        );
         let node = parse_link(&link).unwrap().unwrap();
         let config = serde_json::to_value(generate_probe_config(&node, 10808).unwrap()).unwrap();
 
@@ -1085,9 +1199,19 @@ fn xhttp_ignores_neutral_legacy_header_type() {
 
 #[test]
 fn xhttp_rejects_malformed_repeated_conflicting_and_unknown_parameters() {
+    for query in ["extra=not-json", "extra=%5B1%2C2%5D"] {
+        let link =
+            format!("vless://test-uuid@example.com:443?type=xhttp&security=tls&{query}#XHTTP");
+        let node = parse_link(&link).unwrap().unwrap();
+        let config = generate_probe_config(&node, 10808).unwrap();
+        let json = serde_json::to_value(config).unwrap();
+        assert!(
+            json["outbounds"][0]["streamSettings"]["xhttpSettings"]
+                .get("extra")
+                .is_none()
+        );
+    }
     for (query, expected) in [
-        ("extra=not-json", "valid JSON"),
-        ("extra=%5B1%2C2%5D", "JSON object"),
         ("noSSEHeader=maybe", "must be true"),
         (
             "xPaddingBytes=1&xPaddingBytes=2",
@@ -1100,7 +1224,8 @@ fn xhttp_rejects_malformed_repeated_conflicting_and_unknown_parameters() {
         ("headerType=http", "headerType"),
         ("futureFlatOption=on", "JSON `extra` parameter"),
     ] {
-        let link = format!("vless://test-uuid@example.com:443?type=xhttp&{query}#XHTTP");
+        let link =
+            format!("vless://test-uuid@example.com:443?type=xhttp&security=tls&{query}#XHTTP");
         let error = match parse_link(&link) {
             Ok(Some(node)) => generate_probe_config(&node, 10808).unwrap_err(),
             Err(error) => error.to_string(),
@@ -1111,16 +1236,22 @@ fn xhttp_rejects_malformed_repeated_conflicting_and_unknown_parameters() {
 }
 
 #[test]
-fn xhttp_rejects_conflicting_structural_fields_inside_extra() {
+fn xhttp_uses_outer_structural_fields_when_extra_conflicts() {
     let link = concat!(
-        "vless://test-uuid@example.com:443?type=xhttp&path=%2Fouter",
+        "vless://test-uuid@example.com:443?type=xhttp&security=tls&path=%2Fouter",
         "&extra=%7B%22path%22%3A%22%2Finner%22%7D#XHTTP"
     );
     let node = parse_link(link).unwrap().unwrap();
+    let config = generate_probe_config(&node, 10808).unwrap();
+    let json = serde_json::to_value(config).unwrap();
+    assert_eq!(
+        json["outbounds"][0]["streamSettings"]["xhttpSettings"]["path"],
+        "/outer"
+    );
     assert!(
-        generate_probe_config(&node, 10808)
-            .unwrap_err()
-            .contains("extra.path")
+        json["outbounds"][0]["streamSettings"]["xhttpSettings"]["extra"]
+            .get("path")
+            .is_none()
     );
 }
 
@@ -1304,6 +1435,7 @@ fn generates_grpc_mkcp_and_httpupgrade_settings() {
     );
 
     let mut mkcp = vless_tls_node();
+    mkcp.address = "127.0.0.1".to_string();
     mkcp.network = "kcp".to_string();
     mkcp.tls = None;
     mkcp.extensions = Some(std::collections::BTreeMap::from([

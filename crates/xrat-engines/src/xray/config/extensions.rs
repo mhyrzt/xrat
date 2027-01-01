@@ -22,9 +22,22 @@ impl ExtensionResolver {
             "support_x25519mlkem768",
             "supportX25519Mlkem768",
             "supportX25519mlkem768",
+            "packetEncoding",
+            "packet-encoding",
+            "eh",
+            "dialMode",
+            "quicSecurity",
+            "fragment",
+            "al",
+            "Telegram",
+            "type",
+            "path",
+            "tfo",
+            "udp",
         ] {
             values.remove(key);
         }
+        values.retain(|key, _| key.is_empty() || !key.chars().all(|c| c.is_ascii_digit()));
         if node.protocol == Protocol::Vmess {
             values.remove("v");
         }
@@ -36,6 +49,10 @@ impl ExtensionResolver {
 
     pub(super) fn value(&mut self, key: &str) -> Option<Value> {
         self.values.remove(key)
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.values.clear();
     }
 
     pub(super) fn string(&mut self, key: &str) -> Result<Option<String>, String> {
@@ -121,7 +138,18 @@ impl ExtensionResolver {
         let Some(value) = self.value(key) else {
             return Ok(None);
         };
-        parse_object(key, value).map(Some)
+        if let Value::String(text) = &value
+            && text.trim().is_empty()
+        {
+            return Ok(None);
+        }
+        match parse_object(key, value) {
+            Ok(object) => Ok(Some(object)),
+            Err(error) => {
+                tracing::warn!(%error, "ignoring malformed optional link parameter");
+                Ok(None)
+            }
+        }
     }
 
     pub(super) fn finish(self) -> Result<(), String> {

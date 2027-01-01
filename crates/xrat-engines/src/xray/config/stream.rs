@@ -39,6 +39,9 @@ pub(super) fn build_stream_settings(
     if matches!(node.protocol, Protocol::Socks5 | Protocol::Http) {
         return Ok(None);
     }
+    if !matches!(node.protocol, Protocol::Vless | Protocol::Vmess) {
+        let _ = extensions.string("encryption")?;
+    }
     let security = match node.tls.as_deref().unwrap_or("none") {
         "" | "none" => Some("none".to_string()),
         "tls" => Some("tls".to_string()),
@@ -52,6 +55,7 @@ pub(super) fn build_stream_settings(
         }
         value => return Err(format!("unsupported Xray transport security {value:?}")),
     };
+    let modern = matches!(compatibility, XrayCompatibilityTarget::PrereleaseV26_7_28);
     let tls_settings = if node.tls.as_deref() == Some("tls") {
         let alpn = extensions.string("alpn")?.map(|value| {
             value
@@ -60,22 +64,19 @@ pub(super) fn build_stream_settings(
                 .filter(|part| !part.is_empty())
                 .collect::<Vec<_>>()
         });
-        let allow_insecure = extensions.alias_bool("allowInsecure", &["insecure"])?;
-        if matches!(compatibility, XrayCompatibilityTarget::PrereleaseV26_7_28)
-            && allow_insecure.is_some()
-        {
-            return Err("allowInsecure is not supported by Xray prerelease v26.7.28".to_string());
-        }
+        let allow_insecure = take_allow_insecure(extensions)?;
         Some(TlsSettings {
             server_name: node.sni.clone().unwrap_or_else(|| node.address.clone()),
-            allow_insecure,
+            allow_insecure: (!modern).then_some(allow_insecure).flatten(),
             fingerprint: extensions.string("fp")?,
             alpn: alpn.filter(|parts| !parts.is_empty()),
             cipher_suites: extensions
                 .alias_string("cipherSuites", &["cs"])?
                 .filter(|value| !value.is_empty()),
             ech_config_list: extensions.string("ech")?,
-            pinned_peer_cert_sha256: extensions.string("pcs")?,
+            pinned_peer_cert_sha256: extensions
+                .alias_string("pcs", &["pinSHA256"])?
+                .filter(|value| !value.is_empty()),
             verify_peer_cert_by_name: extensions.string("vcn")?,
         })
     } else {
@@ -83,7 +84,7 @@ pub(super) fn build_stream_settings(
     };
 
     let reality_settings = if node.tls.as_deref() == Some("reality") {
-        extensions.alias_bool("allowInsecure", &["insecure"])?;
+        let _ = take_allow_insecure(extensions)?;
         let public_key = extensions
             .alias_string("password", &["pbk"])?
             .filter(|value| !value.is_empty())
@@ -92,7 +93,9 @@ pub(super) fn build_stream_settings(
             server_name: node.sni.clone().unwrap_or_else(|| node.address.clone()),
             public_key,
             short_id: extensions.string("sid")?,
-            spider_x: extensions.string("spx")?,
+            spider_x: extensions
+                .string("spx")?
+                .map(|value| decode_percent_once(&value)),
             fingerprint: Some(
                 extensions
                     .string("fp")?
@@ -104,9 +107,28 @@ pub(super) fn build_stream_settings(
         None
     };
 
+    if tls_settings.is_none() {
+        let _ = take_allow_insecure(extensions)?;
+        let _ = extensions.string("alpn")?;
+        let _ = extensions.string("fp")?;
+        let _ = extensions.alias_string("cipherSuites", &["cs"])?;
+        let _ = extensions.string("ech")?;
+        let _ = extensions.alias_string("pcs", &["pinSHA256"])?;
+        let _ = extensions.string("vcn")?;
+    }
+    if reality_settings.is_none() {
+        let _ = extensions.alias_string("password", &["pbk"])?;
+        let _ = extensions.string("sid")?;
+        let _ = extensions.string("spx")?;
+        let _ = extensions.alias_string("mldsa65Verify", &["pqv"])?;
+    }
+
     let ws_settings = if network == "websocket" {
-        if let Some(header_type) = extensions.string("headerType")?
-            && !matches!(header_type.as_str(), "" | "none")
+        if let Some(header_type) = extensions.alias_string("headerType", &["headertype"])?
+            && !matches!(
+                header_type.to_ascii_lowercase().as_str(),
+                "" | "none" | "tcp"
+            )
         {
             return Err(format!(
                 "unsupported WebSocket link parameter \"headerType\" value {header_type:?}"
@@ -115,6 +137,17 @@ pub(super) fn build_stream_settings(
         let mut headers = HashMap::new();
         if let Some(host) = &node.host {
             headers.insert("Host".to_string(), host.clone());
+        }
+        if let Some(extra_headers) = extensions.object("headers")? {
+            for (key, value) in extra_headers {
+                let Some(value) = value.as_str() else {
+                    continue;
+                };
+                if key.eq_ignore_ascii_case("host") && value.is_empty() {
+                    continue;
+                }
+                headers.insert(key, value.to_string());
+            }
         }
         Some(WsSettings {
             host: node.host.clone(),
@@ -131,6 +164,16 @@ pub(super) fn build_stream_settings(
     };
 
     let grpc_settings = if network == "grpc" {
+        if let Some(header_type) = extensions.alias_string("headerType", &["headertype"])?
+            && !matches!(
+                header_type.to_ascii_lowercase().as_str(),
+                "" | "none" | "tcp"
+            )
+        {
+            return Err(format!(
+                "unsupported gRPC link parameter \"headerType\" value {header_type:?}"
+            ));
+        }
         let mode = extensions.string("mode")?;
         Some(GrpcSettings {
             service_name: extensions
@@ -156,12 +199,13 @@ pub(super) fn build_stream_settings(
     };
 
     let raw_header_type = if network == "raw" {
-        extensions.alias_string("headerType", &["type"])?
+        extensions.alias_string("headerType", &["headertype"])?
     } else {
         None
     };
+    let raw_header_type = raw_header_type.map(|value| value.to_ascii_lowercase());
     if let Some(header_type) = raw_header_type.as_deref()
-        && !matches!(header_type, "none" | "http")
+        && !matches!(header_type, "" | "none" | "tcp" | "http")
     {
         return Err(format!("unsupported Xray raw header type {header_type:?}"));
     }
@@ -179,8 +223,11 @@ pub(super) fn build_stream_settings(
     };
 
     let xhttp_settings = if network == "xhttp" {
-        if let Some(header_type) = extensions.string("headerType")?
-            && !matches!(header_type.as_str(), "" | "none")
+        if let Some(header_type) = extensions.alias_string("headerType", &["headertype"])?
+            && !matches!(
+                header_type.to_ascii_lowercase().as_str(),
+                "" | "none" | "tcp"
+            )
         {
             return Err(format!(
                 "unsupported XHTTP link parameter \"headerType\" value {header_type:?}"
@@ -197,9 +244,16 @@ pub(super) fn build_stream_settings(
         None
     };
 
+    if !matches!(network, "grpc" | "xhttp") {
+        let _ = extensions.string("mode")?;
+    }
+    if network != "grpc" {
+        let _ = extensions.string("serviceName")?;
+    }
+
     let kcp_settings = if network == "mkcp" {
         let seed = extensions.string("seed")?;
-        let header_type = extensions.string("headerType")?;
+        let header_type = extensions.alias_string("headerType", &["headertype"])?;
         let congestion = extensions.boolean("congestion")?;
         let read_buffer_size = extensions.u64("readBufferSize")?;
         let write_buffer_size = extensions.u64("writeBufferSize")?;
@@ -304,12 +358,11 @@ fn build_hy2_stream_settings(
         .as_deref()
         .filter(|value| !value.is_empty())
         .ok_or("Hy2 requires a non-empty authentication password")?;
-    let allow_insecure = extensions.alias_bool("allowInsecure", &["insecure"])?;
-    if matches!(compatibility, XrayCompatibilityTarget::PrereleaseV26_7_28)
-        && allow_insecure.is_some()
-    {
-        return Err("allowInsecure is not supported by Xray prerelease v26.7.28".to_string());
-    }
+    let modern = matches!(compatibility, XrayCompatibilityTarget::PrereleaseV26_7_28);
+    let _ = extensions.string("security")?;
+    let _ = extensions.string("encryption")?;
+    let _ = extensions.alias_string("headerType", &["headertype"])?;
+    let allow_insecure = take_allow_insecure(extensions)?;
     let alpn = extensions
         .string("alpn")?
         .map(|value| {
@@ -321,15 +374,19 @@ fn build_hy2_stream_settings(
                 .collect::<Vec<_>>()
         })
         .filter(|values| !values.is_empty());
-    let pin_sha256 = extensions.string("pinSHA256")?;
+    let pin_sha256 = extensions
+        .alias_string("pinSHA256", &["pcs"])?
+        .filter(|value| !value.is_empty());
     if pin_sha256.is_some() && matches!(compatibility, XrayCompatibilityTarget::StableV26_3_27) {
         return Err("pinSHA256 requires a patched Xray version (v26.7.11 or newer); stable v26.3.27 has a certificate-pinning vulnerability".to_string());
     }
     let ech = extensions.string("ech")?;
+    let fingerprint = extensions.string("fp")?.filter(|value| !value.is_empty());
+    let _ = extensions.object("fm")?;
     let tls_settings = TlsSettings {
         server_name: node.sni.clone().unwrap_or_else(|| node.address.clone()),
-        allow_insecure,
-        fingerprint: None,
+        allow_insecure: (!modern).then_some(allow_insecure).flatten(),
+        fingerprint,
         alpn,
         cipher_suites: None,
         ech_config_list: ech,
@@ -421,29 +478,76 @@ fn build_xhttp_extra(
         }
     }
 
-    remove_matching_structural(&mut extra, "host", node.host.as_deref())?;
+    remove_matching_structural(&mut extra, "host", node.host.as_deref());
     remove_matching_structural(
         &mut extra,
         "path",
         Some(node.path.as_deref().unwrap_or("/")),
-    )?;
-    remove_matching_structural(&mut extra, "mode", mode)?;
+    );
+    remove_matching_structural(&mut extra, "mode", mode);
 
-    Ok((!extra.is_empty()).then_some(serde_json::Value::Object(extra)))
+    let value = serde_json::Value::Object(extra);
+    let value = normalize_integral_floats(value);
+    Ok((!value.as_object().is_some_and(|object| object.is_empty())).then_some(value))
 }
 
 fn remove_matching_structural(
     extra: &mut serde_json::Map<String, serde_json::Value>,
     key: &str,
     outer: Option<&str>,
-) -> Result<(), String> {
+) {
     let Some(value) = extra.remove(key) else {
-        return Ok(());
+        return;
     };
     if value.as_str() == outer {
-        return Ok(());
+        return;
     }
-    Err(format!(
-        "XHTTP `extra.{key}` conflicts with the outer link parameter"
-    ))
+    tracing::debug!(
+        key,
+        "ignoring nested XHTTP extra field that conflicts with the outer link parameter"
+    );
+}
+
+fn normalize_integral_floats(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Number(number) => {
+            if number.is_f64()
+                && let Some(float) = number.as_f64()
+                && float.fract() == 0.0
+                && float >= i64::MIN as f64
+                && float <= i64::MAX as f64
+            {
+                return json!(float as i64);
+            }
+            serde_json::Value::Number(number)
+        }
+        serde_json::Value::Array(values) => {
+            serde_json::Value::Array(values.into_iter().map(normalize_integral_floats).collect())
+        }
+        serde_json::Value::Object(values) => serde_json::Value::Object(
+            values
+                .into_iter()
+                .map(|(key, value)| (key, normalize_integral_floats(value)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+fn take_allow_insecure(extensions: &mut ExtensionResolver) -> Result<Option<bool>, String> {
+    extensions.alias_bool(
+        "allowInsecure",
+        &[
+            "insecure",
+            "allowinsecure",
+            "allow_insecure",
+            "allow-insecure",
+            "skip-cert-verify",
+            "skip_cert_verify",
+        ],
+    )
+}
+
+fn decode_percent_once(value: &str) -> String {
+    xrat_config::percent_decode(value)
 }

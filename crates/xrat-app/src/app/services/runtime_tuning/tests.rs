@@ -17,6 +17,28 @@ fn parses_xray_version_from_banner() {
 }
 
 #[test]
+fn xray_compatibility_uses_version_order_not_exact_banner_match() {
+    use xrat_engines::xray::XrayCompatibilityTarget;
+
+    assert_eq!(
+        compatibility_for_version((26, 3, 27)),
+        XrayCompatibilityTarget::StableV26_3_27
+    );
+    assert_eq!(
+        compatibility_for_version((26, 7, 28)),
+        XrayCompatibilityTarget::PrereleaseV26_7_28
+    );
+    assert_eq!(
+        compatibility_for_version((26, 9, 30)),
+        XrayCompatibilityTarget::PrereleaseV26_7_28
+    );
+    assert_eq!(
+        compatibility_for_version((26, 11, 9)),
+        XrayCompatibilityTarget::PrereleaseV26_7_28
+    );
+}
+
+#[test]
 fn default_dns_settings_are_omitted_from_generated_options() {
     let dns = DnsSettings::default();
     let mut xray = XrayGenOptions::default();

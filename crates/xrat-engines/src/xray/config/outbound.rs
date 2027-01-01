@@ -21,6 +21,12 @@ pub(super) fn node_to_outbound(
     let mut extensions = ExtensionResolver::new(node);
     let settings = build_outbound_settings(node, &mut extensions)?;
     let stream_settings = build_stream_settings(node, &mut extensions, compatibility)?;
+    if matches!(
+        node.protocol,
+        Protocol::Ss | Protocol::Socks5 | Protocol::Http
+    ) {
+        extensions.clear();
+    }
     extensions.finish()?;
 
     Ok(Outbound {
@@ -44,9 +50,25 @@ fn build_outbound_settings(
                 "encryption": "none"
             });
             if let Some(flow) = extensions.string("flow")?.filter(|value| !value.is_empty()) {
+                if flow.starts_with("xtls-rprx-direct") {
+                    return Err(format!(
+                        "unsupported VLESS flow {flow:?}; use xtls-rprx-vision"
+                    ));
+                }
                 user["flow"] = json!(flow);
             }
-            if let Some(encryption) = extensions.string("encryption")? {
+            let encryption = extensions.string("encryption")?;
+            let has_encryption = encryption
+                .as_deref()
+                .is_some_and(|value| !value.is_empty() && !value.eq_ignore_ascii_case("none"));
+            let has_tls = matches!(node.tls.as_deref(), Some("tls" | "reality"));
+            if !has_tls && !has_encryption && !is_local_or_private_address(&node.address) {
+                return Err(
+                    "VLESS without TLS or encryption is not supported by Xray for public server addresses"
+                        .to_string(),
+                );
+            }
+            if let Some(encryption) = encryption {
                 user["encryption"] = json!(encryption);
             }
             Ok(json!({
@@ -138,6 +160,24 @@ fn build_outbound_settings(
             "port": node.port
         })),
     }
+}
+
+fn is_local_or_private_address(address: &str) -> bool {
+    let host = address.trim_matches(['[', ']']);
+    if host.eq_ignore_ascii_case("localhost") || host.ends_with(".localhost") {
+        return true;
+    }
+    host.parse::<std::net::IpAddr>()
+        .is_ok_and(|address| match address {
+            std::net::IpAddr::V4(address) => {
+                address.is_loopback() || address.is_private() || address.is_link_local()
+            }
+            std::net::IpAddr::V6(address) => {
+                address.is_loopback()
+                    || address.is_unique_local()
+                    || address.is_unicast_link_local()
+            }
+        })
 }
 
 #[cfg(test)]

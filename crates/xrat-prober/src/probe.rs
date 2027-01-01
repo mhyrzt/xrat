@@ -297,6 +297,7 @@ mod tests {
         .err()
         .expect("invalid node must fail config generation");
 
+        assert!(matches!(error.0, FailureKind::Process));
         assert!(error.1.contains("Failed to generate config"));
         assert!(error.1.contains("VLESS requires UUID"));
     }
