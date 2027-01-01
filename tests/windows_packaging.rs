@@ -65,10 +65,17 @@ public_url = "http://localhost:{port}"
         "packaged HTML missing root element"
     );
     assert!(html.contains("import init from \"/xrat_web.js\""));
+    assert!(
+        html.contains("<style id=\"xrat-app-css\">"),
+        "packaged HTML missing inlined styles"
+    );
+    assert!(
+        !html.contains("/app.css"),
+        "packaged HTML still references an external stylesheet"
+    );
     for (asset, mime) in [
         ("xrat_web.js", "javascript"),
         ("xrat_web_bg.wasm", "application/wasm"),
-        ("app.css", "text/css"),
         ("sw.js", "javascript"),
         ("media/xrat-logo.png", "image/png"),
     ] {

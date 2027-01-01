@@ -325,6 +325,9 @@ web-build:
     target/web-tools/wasm-bindgen target/wasm32-unknown-unknown/release/xrat-web.wasm --target web --out-name xrat_web --out-dir crates/xrat-app/web-assets
     if test -x target/web-tools/tailwindcss; then target/web-tools/tailwindcss -i crates/xrat-web/assets/app.css -o crates/xrat-app/web-assets/app.css --minify; else npx --yes @tailwindcss/cli@4.1.18 -i crates/xrat-web/assets/app.css -o crates/xrat-app/web-assets/app.css --minify; fi
     cp crates/xrat-web/index.html crates/xrat-web/assets/favicon.ico crates/xrat-web/assets/manifest.webmanifest crates/xrat-web/assets/sw.js crates/xrat-web/assets/offline.html crates/xrat-app/web-assets/
+    awk -v css_file=crates/xrat-app/web-assets/app.css 'BEGIN { while ((getline line < css_file) > 0) css = css line } /<!-- xrat-app-css -->/ { print "<style id=\"xrat-app-css\">" css "</style>"; next } { print }' crates/xrat-app/web-assets/index.html > crates/xrat-app/web-assets/index.tmp.html
+    mv crates/xrat-app/web-assets/index.tmp.html crates/xrat-app/web-assets/index.html
+    rm -f crates/xrat-app/web-assets/app.css
     rm -rf crates/xrat-app/web-assets/controllers crates/xrat-app/web-assets/components.js crates/xrat-app/web-assets/pwa.js crates/xrat-app/web-assets/boot.js crates/xrat-app/web-assets/xrat-logo.png
     cp -R crates/xrat-web/assets/icons crates/xrat-app/web-assets/
     cp -R crates/xrat-web/public/. crates/xrat-app/web-assets/

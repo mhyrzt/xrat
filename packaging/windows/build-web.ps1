@@ -43,9 +43,17 @@ try {
         & chmod +x $tailwind
         if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the Tailwind tool.' }
     }
-    & $tailwind -i crates/xrat-web/assets/app.css -o crates/xrat-app/web-assets/app.css --minify
+    $cssPath = Join-Path (Get-Location) 'crates/xrat-app/web-assets/app.css'
+    & $tailwind -i crates/xrat-web/assets/app.css -o $cssPath --minify
     if ($LASTEXITCODE -ne 0) { throw 'Failed to build browser styles.' }
-    Copy-Item crates/xrat-web/index.html crates/xrat-app/web-assets/
+    $htmlPath = Join-Path (Get-Location) 'crates/xrat-app/web-assets/index.html'
+    Copy-Item crates/xrat-web/index.html $htmlPath
+    $css = [System.IO.File]::ReadAllText($cssPath)
+    $html = [System.IO.File]::ReadAllText($htmlPath)
+    $style = '<style id="xrat-app-css">' + $css + '</style>'
+    $html = $html.Replace('<!-- xrat-app-css -->', $style)
+    [System.IO.File]::WriteAllText($htmlPath, $html, [System.Text.UTF8Encoding]::new($false))
+    Remove-Item -LiteralPath $cssPath -Force
     foreach ($asset in @('favicon.ico', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icons')) {
         Copy-Item "crates/xrat-web/assets/$asset" crates/xrat-app/web-assets/ -Recurse -Force
     }

@@ -10,7 +10,27 @@ on:
         default: ""
   push:
     branches: [master]
+    paths:
+      - "crates/**"
+      - "src/**"
+      - "tests/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "Justfile"
+      - "install.ps1"
+      - "packaging/windows/**"
+      - ".github/workflows/windows.yml"
   pull_request:
+    paths:
+      - "crates/**"
+      - "src/**"
+      - "tests/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "Justfile"
+      - "install.ps1"
+      - "packaging/windows/**"
+      - ".github/workflows/windows.yml"
 
 permissions:
   contents: read
