@@ -53,6 +53,9 @@ pub(super) async fn record_request(
     let method = request.method().clone();
     let path = request.uri().path().to_string();
     let response = next.run(request).await;
+    if is_static_web_request(&method, &path) {
+        return response;
+    }
     let status = response.status();
 
     static EVENT_SLOTS: std::sync::LazyLock<std::sync::Arc<tokio::sync::Semaphore>> =
@@ -78,6 +81,27 @@ pub(super) async fn record_request(
     });
 
     response
+}
+
+fn is_static_web_request(method: &axum::http::Method, path: &str) -> bool {
+    if !matches!(*method, axum::http::Method::GET | axum::http::Method::HEAD)
+        || path.starts_with("/api/")
+    {
+        return false;
+    }
+    path == "/"
+        || path.starts_with("/ui/")
+        || path.starts_with("/icons/")
+        || path.starts_with("/media/")
+        || path.starts_with("/snippets/")
+        || path.ends_with(".js")
+        || path.ends_with(".wasm")
+        || path.ends_with(".css")
+        || path.ends_with(".html")
+        || path.ends_with(".ico")
+        || path.ends_with(".png")
+        || path.ends_with(".svg")
+        || path.ends_with(".webmanifest")
 }
 
 pub(super) fn level_for_status(status: StatusCode) -> &'static str {

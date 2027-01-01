@@ -161,6 +161,16 @@ fn link_generation_matches_python_reference_vectors() {
 }
 
 #[test]
+fn decodes_pasted_base64_npvo1_content() {
+    let fixtures: Value = serde_json::from_str(FIXTURES).unwrap();
+    let fixture = &fixtures["npvs_open.npvs"];
+    let content = fixture["content_base64"].as_str().unwrap();
+    let decoded = decode(content.as_bytes(), None, None).unwrap();
+    assert_eq!(decoded.format, super::NapsternetFormat::NpvsOpen);
+    assert_eq!(decoded.links.len(), 1);
+}
+
+#[test]
 fn decodes_optional_external_sample() {
     let Ok(path) = std::env::var("XRAT_NPVT_SAMPLE") else {
         return;

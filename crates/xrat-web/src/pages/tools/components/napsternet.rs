@@ -24,7 +24,6 @@ pub(crate) fn NapsternetTool() -> Element {
     let mut filename = use_signal(String::new);
     let mut file_base64 = use_signal(|| None::<String>);
     let mut password = use_signal(String::new);
-    let mut name = use_signal(String::new);
     let mut dragging = use_signal(|| false);
     let mut reading = use_signal(|| false);
     let mut busy = use_signal(|| false);
@@ -55,6 +54,18 @@ pub(crate) fn NapsternetTool() -> Element {
     };
 
     let valid = file_base64().is_some() || !input().trim().is_empty();
+    let copy_text = result()
+        .map(|current| {
+            let mut text = current.links.join("\n");
+            if !current.raw_blocks.is_empty() {
+                if !text.is_empty() {
+                    text.push_str("\n\n");
+                }
+                text.push_str(&current.raw_blocks.join("\n\n"));
+            }
+            text
+        })
+        .unwrap_or_default();
     rsx! {
         div { class: "tool-page grid grid-cols-[minmax(0,_1.15fr)_minmax(0,_1fr)] max-w-320 items-start mx-auto gap-7 [@media(width<=850px)]:grid-cols-[minmax(0,_1fr)] [@media(width<=850px)]:gap-2 [&_.error]:wrap-anywhere",
             Card { class: "tool-editor rounded-[9px] shadow-none border-[color:color-mix(in_srgb,_var(--border)_50%,_var(--panel))] p-5.5 narrow:pr-4 narrow:pb-4 narrow:pt-4 narrow:pl-4 [&_label]:text-[12px]",
@@ -65,12 +76,10 @@ pub(crate) fn NapsternetTool() -> Element {
                             return;
                         }
                         let password_value = password().trim().to_string();
-                        let name_value = name().trim().to_string();
                         let request = NapsternetRequest {
                             input: if file_base64().is_some() { String::new() } else { input().trim().to_string() },
                             content_base64: file_base64(),
                             filename: (!filename().is_empty()).then_some(filename()),
-                            name: (!name_value.is_empty()).then_some(name_value),
                             password: (!password_value.is_empty()).then_some(password_value),
                         };
                         let csrf = session().map(|session| session.csrf_token).unwrap_or_default();
@@ -81,15 +90,14 @@ pub(crate) fn NapsternetTool() -> Element {
                             match api::post::<_, NapsternetResult>("tools/napsternet", &request, &csrf).await {
                                 Ok(decoded) => {
                                     notice.set(Some(crate::Feedback::success(format!(
-                                        "Decoded and imported {} configs.",
-                                        decoded.imported_configs
+                                        "Decoded {} links.",
+                                        decoded.links.len()
                                     ))));
                                     result.set(Some(decoded));
                                     input.set(String::new());
                                     filename.set(String::new());
                                     file_base64.set(None);
                                     password.set(String::new());
-                                    name.set(String::new());
                                 }
                                 Err(message) => error.set(message),
                             }
@@ -97,8 +105,8 @@ pub(crate) fn NapsternetTool() -> Element {
                         });
                     },
                     div { class: "tool-section-heading mb-5.5 [&_h2]:text-[16px] [&_h2]:font-semibold [&_h2]:m-0 [&_p]:mt-1.5 [&_p]:mb-0 [&_p]:max-w-[48ch] [&_p]:text-muted-foreground [&_p]:text-[12px] [&_p]:leading-[1.7] [&_p]:mx-0",
-                        h2 { "Decode and import NPVT/NPVS" }
-                        p { "Extract configurations from a NapsternetV file, pasted content, or a downloadable link, then import them immediately." }
+                        h2 { "Decode NPVT/NPVS" }
+                        p { "Extract configurations from a NapsternetV file, pasted content, or a downloadable link. Nothing is imported from this tool." }
                     }
                     div {
                         class: "import-dropzone relative rounded-xl border border-dashed bg-card p-4 text-center transition-colors mb-4",
@@ -151,17 +159,7 @@ pub(crate) fn NapsternetTool() -> Element {
                             "HTTP(S) links are downloaded by the XRAT server before decoding."
                         }
                     }
-                    div { class: "grid grid-cols-2 gap-4 mt-4.5 [@media(width<=500px)]:grid-cols-1",
-                        Field {
-                            Label { html_for: "napsternet-name", "Name (optional)" }
-                            Input {
-                                id: "napsternet-name",
-                                value: name(),
-                                disabled: busy(),
-                                placeholder: "Imported source name",
-                                oninput: move |event: FormEvent| name.set(event.value()),
-                            }
-                        }
+                    div { class: "mt-4.5",
                         Field {
                             Label { html_for: "napsternet-password", "Password (optional)" }
                             Input {
@@ -183,17 +181,16 @@ pub(crate) fn NapsternetTool() -> Element {
                             } else {
                                 KeyRound {}
                             }
-                            if busy() { "Importing…" } else { "Decode & import" }
+                            if busy() { "Decoding…" } else { "Decode" }
                         }
                         Button {
                             variant: ButtonVariant::Ghost,
-                            disabled: busy() || (input().is_empty() && filename().is_empty() && password().is_empty() && name().is_empty()),
+                            disabled: busy() || (input().is_empty() && filename().is_empty() && password().is_empty()),
                             onclick: move |_| {
                                 input.set(String::new());
                                 filename.set(String::new());
                                 file_base64.set(None);
                                 password.set(String::new());
-                                name.set(String::new());
                                 result.set(None);
                                 error.set(String::new());
                             },
@@ -215,7 +212,7 @@ pub(crate) fn NapsternetTool() -> Element {
                 }
                 if let Some(current) = result() {
                     p { class: "text-sm text-muted-foreground mt-0 mb-3",
-                        "Imported {current.imported_configs} configs from {current.links.len()} decoded links ({current.total_configs} total in catalog)."
+                        "Decoded {current.links.len()} links."
                     }
                     if let Some(message) = current.creator_message.as_deref().filter(|message| !message.is_empty()) {
                         p { class: "text-sm whitespace-pre-wrap mb-3", "Creator message: {message}" }
@@ -224,15 +221,7 @@ pub(crate) fn NapsternetTool() -> Element {
                         id: result_id.clone(),
                         class: "tool-output max-h-[45dvh] overflow-auto wrap-anywhere whitespace-pre-wrap rounded-[6px] bg-accent text-[12px] leading-[1.85] tabular-nums p-4",
                         tabindex: "0",
-                        {current.links.join("\n")}
-                    }
-                    if !current.raw_blocks.is_empty() {
-                        p { class: "text-xs text-muted-foreground mt-4 mb-2", "Decoded blocks without importable links" }
-                        pre {
-                            class: "tool-output max-h-60 overflow-auto wrap-anywhere whitespace-pre-wrap rounded-[6px] bg-accent text-[12px] leading-[1.85] p-4",
-                            tabindex: "0",
-                            {current.raw_blocks.join("\n\n")}
-                        }
+                        "{copy_text}"
                     }
                     div { class: "tool-result-actions flex items-center justify-end mt-3.5 gap-2.5",
                         button {
@@ -248,7 +237,7 @@ pub(crate) fn NapsternetTool() -> Element {
                                 move |event| copy_feedback.copy_target(&result_id, event)
                             },
                             Copy {}
-                            span { {copy_feedback.label("Copy links")} }
+                            span { {copy_feedback.label("Copy decoded")} }
                         }
                     }
                 } else if busy() {
@@ -270,7 +259,7 @@ pub(crate) fn NapsternetTool() -> Element {
                         ),
                         KeyRound {}
                         p { "Unlock NapsternetV configs" }
-                        span { "Upload an NPVT/NPVS file, paste content or a downloadable link, and the decoded configs will be imported into Configs." }
+                        span { "Upload an NPVT/NPVS file, paste content or a downloadable link to decode configs here. Use the Import dialog when you want to add them to Configs." }
                     }
                 }
             }

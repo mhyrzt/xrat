@@ -47,8 +47,13 @@ async fn web_headers(
     };
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
+    if !headers.contains_key("cache-control") {
+        headers.insert(
+            axum::http::HeaderName::from_static("cache-control"),
+            axum::http::HeaderValue::from_static("no-store"),
+        );
+    }
     for (key, value) in [
-        ("cache-control", "no-store"),
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
         ("x-frame-options", "DENY"),

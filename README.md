@@ -201,11 +201,12 @@ environment-backed password hashes, and additional user accounts.
 
 The Web UI **Tools** section includes an **NPVT/NPVS decrypter**. Upload a
 `.npvt` / `.npvs` file, paste encoded content, or provide a downloadable HTTP(S)
-link; XRAT downloads it when needed, decodes it, and imports the resulting
-configs immediately. Password-protected files can be opened with the optional
-password field, which is used only for that request and is not stored. The
-normal **Import configurations** dialog also accepts NPVT/NPVS files, links,
-pasted content, and passwords.
+link; XRAT downloads it when needed and decodes it without importing anything.
+Decoded links and blocks are shown with a copy button. Password-protected files
+can be opened with the optional password field, which is used only for that
+request and is not stored. Use the normal **Import configurations** dialog when
+you want to add NPVT/NPVS files, links, pasted content, or passwords to
+Configs.
 
 The Web UI can also be installed from your browser's **Install app** or **Add to
 Home Screen** menu. Use HTTPS when accessing another host; HTTP works for

@@ -4,7 +4,7 @@ use xrat_web::types::{Action, Job, NapsternetRequest, NapsternetResult};
 const NPVS_OPEN_BASE64: &str = "TlBWTzEKeyJjb25maWdzIjogW3sibmFtZSI6ICJEZW1vIiwgImFkZHJlc3MiOiAiZXhhbXBsZS5jb20iLCAidjJyYXlQcm9maWxlIjogeyJjb25maWdUeXBlIjogIjUiLCAic2VydmVyIjogImV4YW1wbGUuY29tIiwgInNlcnZlclBvcnQiOiAiNDQzIiwgInBhc3N3b3JkIjogIm5wdnMxOk1EQXdNREF3TURBdE1EQXdNQzB3TURBd0xUQXdNREF0TURBd01EQXdNREF3TURBeCIsICJuZXR3b3JrIjogIndzIiwgInBhdGgiOiAiL3dzIiwgImhvc3QiOiAiY2RuLmV4YW1wbGUuY29tIiwgInNlY3VyaXR5IjogInRscyIsICJzbmkiOiAiY2RuLmV4YW1wbGUuY29tIiwgImZpbmdlclByaW50IjogImNocm9tZSIsICJyZW1hcmtzIjogIkRlbW8gVkxFU1MifX1dfQ==";
 
 #[tokio::test]
-async fn webui_napsternet_tool_decodes_and_imports() {
+async fn webui_napsternet_tool_decodes_without_importing() {
     let (router, state) = fixture().await;
     let context = state.web.as_ref().unwrap().context.as_ref().unwrap();
     std::fs::write(&context.runtime_paths.config_path, "").unwrap();
@@ -17,7 +17,6 @@ async fn webui_napsternet_tool_decodes_and_imports() {
             input: String::new(),
             content_base64: Some(NPVS_OPEN_BASE64.into()),
             filename: Some("sample.npvs".into()),
-            name: Some("Web tool".into()),
             password: None,
         })
         .unwrap(),
@@ -31,10 +30,16 @@ async fn webui_napsternet_tool_decodes_and_imports() {
         serde_json::from_slice(&to_bytes(response.into_body(), 65536).await.unwrap()).unwrap();
     assert_eq!(result.format, "npvs_open");
     assert_eq!(result.links.len(), 1);
-    assert_eq!(result.imported_configs, 1);
-    let configs = state.db.list_configs(&Default::default()).await.unwrap();
-    assert_eq!(configs.len(), 1);
-    assert_eq!(configs[0].protocol, "vless");
+    assert!(result.links[0].starts_with("vless://"));
+    assert!(
+        state
+            .db
+            .list_configs(&Default::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(state.db.list_subscriptions().await.unwrap().is_empty());
 }
 
 #[tokio::test]

@@ -81,7 +81,9 @@ pub fn looks_like_napsternet(input: &[u8], filename: Option<&str>) -> bool {
         return true;
     }
     if let Some(decoded) = util::b64_decode_any(&compact)
-        && (decoded.starts_with(b"NPVS") || contains_bytes(&decoded, b"NPVT"))
+        && (decoded.starts_with(b"NPVS")
+            || decoded.starts_with(b"NPVO1")
+            || contains_bytes(&decoded, b"NPVT"))
     {
         return true;
     }
@@ -103,13 +105,16 @@ pub fn decode(
     let binary_npvs = input.starts_with(b"NPVS");
     let text = std::str::from_utf8(input).ok().map(str::trim);
     let open_npvs = text.is_some_and(|value| value.trim_start().starts_with("NPVO1"));
-    let base64_npvs = text.is_some_and(|value| {
-        value
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect::<String>()
-            .starts_with("TlBWUw")
+    let base64_payload = text.and_then(|value| {
+        let compact: String = value.chars().filter(|c| !c.is_whitespace()).collect();
+        util::b64_decode_any(&compact)
     });
+    let base64_npvs = base64_payload
+        .as_deref()
+        .is_some_and(|decoded| decoded.starts_with(b"NPVS") || decoded.starts_with(b"NPVO1"));
+    let base64_npvt = base64_payload
+        .as_deref()
+        .is_some_and(|decoded| contains_bytes(decoded, b"NPVT"));
     let json_text = text.is_some_and(|value| {
         value.trim_start().starts_with('{') || value.trim_start().starts_with('[')
     });
@@ -119,6 +124,9 @@ pub fn decode(
     }
     if forced_npvt || contains_bytes(input, b"NPVT") {
         return decode_npvt(input);
+    }
+    if base64_npvt {
+        return decode_npvt(base64_payload.as_deref().unwrap_or(input));
     }
     if json_text {
         return npvs::decode_npvs(input, password);

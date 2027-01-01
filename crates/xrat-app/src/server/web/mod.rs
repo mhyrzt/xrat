@@ -58,7 +58,7 @@ pub fn router(state: ServerState) -> Router<ServerState> {
         .route("/actions", post(management::action))
         .route(
             "/tools/napsternet",
-            post(napsternet::import).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
+            post(napsternet::decode).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
         )
         .route("/jobs/events", get(stream::events))
         .route("/jobs", get(management::jobs))

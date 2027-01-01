@@ -27,11 +27,11 @@ pasted links or encoded content, and an optional password field.
 
 The Web UI **Tools** section adds **NPVT/NPVS decrypter** at
 `/ui/tools/napsternet`. Upload an `.npvt`/`.npvs` file, paste encoded content,
-or provide a downloadable link. XRAT downloads when needed, decodes the input,
-and imports the extracted configs immediately. Optional naming and password
-fields are available, and the result shows the decoded links, creator messages,
-and import counts. Raw decoded blocks are shown when no importable links were
-extracted.
+or provide a downloadable link. XRAT downloads when needed and decodes the
+input without importing anything. An optional password field is available, and
+the result shows decoded links, raw blocks, and creator messages with a copy
+button. Use the normal Import dialog when you want to import the files into
+Configs.
 
 ## SSH links and native OpenSSH runtime
 

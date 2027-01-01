@@ -69,7 +69,7 @@ pub fn page_caption(title: &str) -> &'static str {
         "TCP scanner" => "Find reachable addresses from the XRAT host.",
         "Parse configs" => "Check configuration links without saving them.",
         "GeoIP lookup" => "Look up geographic information for an address or hostname.",
-        "NPVT/NPVS decrypter" => "Decode NapsternetV files and import their configurations.",
+        "NPVT/NPVS decrypter" => "Decode NapsternetV files into copyable configuration links.",
         "Host administration" => {
             "Manage the machine running XRAT. Changes also apply when connected remotely."
         }

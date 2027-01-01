@@ -497,9 +497,9 @@ Sidebar navigation separates Workspace, Management, and Tools. Management
 contains Host admin, Settings, and Users, and is visible to administrators.
 TCP scanner, Parse configs, GeoIP lookup, and NPVT/NPVS decrypter remain direct
 links under Tools. The decrypter accepts `.npvt` / `.npvs` uploads, pasted
-content, or downloadable HTTP(S) links and imports decoded configs immediately.
-The Import dialog also accepts NPVT/NPVS files and an optional one-shot
-password.
+content, or downloadable HTTP(S) links, shows the decoded results, and provides
+a copy button without importing anything. The Import dialog accepts NPVT/NPVS
+files and an optional one-shot password when you want to add configs.
 Collapsed navigation preserves separators between groups.
 
 Configs and Subscriptions paginate in the browser: 25 rows by default, with

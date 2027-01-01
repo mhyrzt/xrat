@@ -63,10 +63,14 @@ fn normalize_input(input: &[u8]) -> (Vec<u8>, Option<String>) {
     match std::str::from_utf8(input) {
         Ok(text) => {
             let clean: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-            if clean.starts_with("TlBWUw")
-                && let Some(bytes) = b64_decode_any(&clean)
-            {
-                return (bytes, Some(text.to_string()));
+            if let Some(bytes) = b64_decode_any(&clean) {
+                if bytes.starts_with(b"NPVS") {
+                    return (bytes, Some(text.to_string()));
+                }
+                if bytes.starts_with(b"NPVO1") {
+                    let decoded_text = String::from_utf8_lossy(&bytes).into_owned();
+                    return (bytes, Some(decoded_text));
+                }
             }
             (input.to_vec(), Some(text.to_string()))
         }

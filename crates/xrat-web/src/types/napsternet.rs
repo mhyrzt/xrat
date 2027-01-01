@@ -9,8 +9,6 @@ pub struct NapsternetRequest {
     #[serde(default)]
     pub filename: Option<String>,
     #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default)]
     pub password: Option<String>,
 }
 
@@ -20,6 +18,4 @@ pub struct NapsternetResult {
     pub links: Vec<String>,
     pub raw_blocks: Vec<String>,
     pub creator_message: Option<String>,
-    pub imported_configs: usize,
-    pub total_configs: i64,
 }
