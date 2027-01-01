@@ -266,11 +266,18 @@ Have a file instead? Plain link lists, base64 subscriptions, NapsternetV
 automatically:
 
 ```bash
+# Plain link lists and base64 subscriptions
 xrat import ./links.txt
 xrat import ./subscription.b64
+
+# NapsternetV files (HTTP links are downloaded before decoding)
 xrat import ./provider.npvs
 xrat import ./provider.npvt --name "Provider"
+
+# Password-protected NapsternetV file or downloadable link
 xrat import https://provider.example/provider.npvs --password 'file-password'
+
+# Complete Xray JSON profile
 xrat import ./xray.json --name london-vpn
 ```
 
@@ -329,6 +336,9 @@ xrat add 'socks5://user:password@proxy.example:1080#SOCKS5'
 
 # Hysteria2
 xrat add 'hy2://password@proxy.example:443#Hysteria2'
+
+# SSH (uses the host's native OpenSSH client; SOCKS inbound only)
+xrat add 'ssh://alice:p%40ssword@ssh.example:2222?remarks=SSH%20Node#payload'
 ```
 
 Example output after adding one config:
@@ -697,9 +707,8 @@ Completed and archived work remains available in closed issues. Historical
 
 ## Acknowledgments
 
-Some functionalities in XRAT have been inspired by
-[xray-knife](https://github.com/lilendian0x00/xray-knife).
-
-The NPVT/NPVS decoder is a Rust port of
-[NPVT-NPVS-Decrypter](https://github.com/aminbaghaeidev/NPVT-NPVS-Decrypter)
-with its bundled lookup tables.
+- Some functionalities in XRAT have been inspired by
+  [lilendian0x00/xray-knife](https://github.com/lilendian0x00/xray-knife).
+- The NPVT/NPVS decoder is a Rust port of
+  [aminbaghaeidev/NPVT-NPVS-Decrypter](https://github.com/aminbaghaeidev/NPVT-NPVS-Decrypter)
+  with its bundled lookup tables.
