@@ -8,7 +8,8 @@ pub fn parse_line(line: &str) -> Option<Node> {
         return None;
     }
 
-    let parsed = match line {
+    let normalized = super::parsing_helpers::normalize_share_link(line);
+    let parsed = match normalized.as_str() {
         value if value.starts_with("vless://") => protocols::parse_vless(value),
         value if value.starts_with("vmess://") => protocols::parse_vmess(value),
         value if value.starts_with("ss://") => protocols::parse_ss(value),

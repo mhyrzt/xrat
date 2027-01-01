@@ -240,3 +240,37 @@ fn percent_decodes_trojan_password() {
     let nodes = parse_text("trojan://p%40ss%3Aword@example.com:443#Node");
     assert_eq!(nodes[0].password.as_deref(), Some("p@ss:word"));
 }
+
+#[test]
+fn normalizes_html_and_json_escaped_query_separators() {
+    for separator in ["&amp;", r"\u0026", "&#38;"] {
+        let link = format!(
+            "vless://00000000-0000-0000-0000-000000000001@example.com:443?security=reality{separator}pbk=key{separator}sid=abcd{separator}type=tcp{separator}flow=xtls-rprx-vision#Escaped"
+        );
+        let node = parse_link(&link).unwrap().unwrap();
+        assert_eq!(node.network, "tcp");
+        assert_eq!(node.tls.as_deref(), Some("reality"));
+        assert_eq!(node.extension_string("pbk").as_deref(), Some("key"));
+        assert_eq!(node.extension_string("sid").as_deref(), Some("abcd"));
+        assert_eq!(
+            node.extension_string("flow").as_deref(),
+            Some("xtls-rprx-vision")
+        );
+        assert!(!node.raw_config.contains(separator));
+    }
+}
+
+#[test]
+fn recovers_vless_links_mislabeled_with_ss_scheme() {
+    let nodes = parse_text(
+        "ss://00000000-0000-0000-0000-000000000001@example.com:443?type=tcp&security=reality&pbk=key&sid=abcd#Mislabeled",
+    );
+    assert_eq!(nodes.len(), 1);
+    assert_eq!(nodes[0].protocol, Protocol::Vless);
+    assert_eq!(
+        nodes[0].uuid.as_deref(),
+        Some("00000000-0000-0000-0000-000000000001")
+    );
+    assert_eq!(nodes[0].tls.as_deref(), Some("reality"));
+    assert_eq!(nodes[0].extension_string("pbk").as_deref(), Some("key"));
+}

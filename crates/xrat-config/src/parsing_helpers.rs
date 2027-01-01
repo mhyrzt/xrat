@@ -4,6 +4,24 @@ use url::{Url, form_urlencoded};
 
 use super::ConfigParseError;
 
+/// Normalize escaped separators that appear in subscription payloads before URL
+/// parsing. Some providers emit HTML-escaped `&amp;` sequences or JSON-escaped
+/// `\u0026` separators, which otherwise leave the entire query inside the first
+/// parameter value.
+pub fn normalize_share_link(line: &str) -> String {
+    let mut normalized = line
+        .replace("&amp;", "&")
+        .replace("&AMP;", "&")
+        .replace("&#38;", "&")
+        .replace("&#x26;", "&")
+        .replace("&#X26;", "&")
+        .replace("\\u0026", "&");
+    if normalized.contains("\\U0026") {
+        normalized = normalized.replace("\\U0026", "&");
+    }
+    normalized
+}
+
 pub fn parse_query_pairs(query: &str) -> std::collections::HashMap<String, String> {
     form_urlencoded::parse(query.as_bytes())
         .into_owned()

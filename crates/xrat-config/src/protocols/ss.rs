@@ -19,8 +19,30 @@ pub fn parse_ss(line: &str) -> Result<Node, ConfigParseError> {
     if userinfo.is_empty() {
         return Err(ConfigParseError::MissingBase64Userinfo);
     }
+    let decoded_userinfo = percent_decode(userinfo);
+    if uuid::Uuid::parse_str(&decoded_userinfo).is_ok()
+        && parsed.query().is_some_and(|query| {
+            [
+                "security",
+                "encryption",
+                "pbk",
+                "flow",
+                "type",
+                "headerType",
+            ]
+            .iter()
+            .any(|key| {
+                query
+                    .split('&')
+                    .any(|pair| pair.starts_with(&format!("{key}=")))
+            })
+        })
+    {
+        let vless_line = format!("vless://{}", line.trim_start_matches("ss://"));
+        return super::parse_vless(&vless_line);
+    }
 
-    let decoded = b64_decode_text(&percent_decode(userinfo))?;
+    let decoded = b64_decode_text(&decoded_userinfo)?;
     let (method, password) = decoded
         .split_once(':')
         .ok_or(ConfigParseError::InvalidShadowsocksUserinfo)?;

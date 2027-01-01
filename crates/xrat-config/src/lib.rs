@@ -39,13 +39,18 @@ pub fn parse_text(config_text: &str) -> Vec<Node> {
     nodes
 }
 
+pub fn percent_decode(value: &str) -> String {
+    parsing_helpers::percent_decode(value)
+}
+
 pub fn parse_link(link: &str) -> Result<Option<Node>, ConfigParseError> {
     let line = link.trim();
     if line.is_empty() || line.starts_with('#') {
         return Ok(None);
     }
 
-    let mut node = match line {
+    let normalized = parsing_helpers::normalize_share_link(line);
+    let mut node = match normalized.as_str() {
         value if value.starts_with("vless://") => protocols::parse_vless(value)?,
         value if value.starts_with("vmess://") => protocols::parse_vmess(value)?,
         value if value.starts_with("ss://") => protocols::parse_ss(value)?,
