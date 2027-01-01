@@ -1,46 +1,57 @@
-## Xray 26.9.30+ compatibility
+## NapsternetV NPVT/NPVS decryption and import
 
-XRAT now parses the installed Xray version and uses the modern configuration
-schema for versions at or above 26.7.28 instead of matching a single version
-banner. Hysteria2-compatible Xray releases and older 26.3.x cores continue to
-use their respective schemas.
+XRAT can now decrypt NapsternetV `.npvt` and `.npvs` files directly in Rust
+and import the extracted configurations. The decoder supports NPVT white-box
+AES files, NPVS Open (`NPVO1` and `npvs1:` sentinel values), Gen-1 and Gen-2
+envelopes with app-key or password unlocking, and base64/plain-text fallbacks.
 
-Modern Xray removed `allowInsecure` from TLS settings. XRAT now accepts and
-ignores legacy `allowInsecure`, `insecure`, and `skip-cert-verify` flags when
-targeting modern Xray, while stable 26.3.27 still receives the field. This
-removes the `allowInsecure has been removed` startup failures from configs
-generated for Xray 26.9.30 and newer.
+Import encrypted files from the CLI, the TUI, or the Web UI:
 
-## Escaped and mislabeled share links
+```bash
+xrat import ./provider.npvs
+xrat import ./provider.npvt --name "Provider"
+xrat import ./locked.npvs --password 'file-password'
+xrat add ./single-config.npvs
+```
 
-Subscriptions frequently contain HTML-escaped `&amp;`, JSON-escaped `\u0026`, or
-double-encoded query separators. XRAT normalizes these before parsing so
-previously collapsed extension values such as `encryption=none\u0026flow=...`
-now parse and generate complete REALITY and VLESS configs.
+When an import URL points to a downloadable `.npvs` or `.npvt` file, XRAT
+downloads it first, then detects, decodes, and imports the configurations.
+Imports are parsed and validated before persistence, so a wrong password or
+damaged file does not partially change the catalog. Passwords are one-shot and
+are not stored for future subscription refreshes.
 
-Existing SQLite and PostgreSQL rows with escaped links are repaired
-automatically during schema backfill, including their normalized columns,
-extensions, raw links, and dedup keys. Mislabeled `ss://` links that contain a
-UUID userinfo and VLESS query parameters are recovered as VLESS configs.
+The standard configuration Import dialog now accepts binary NPVT/NPVS files,
+pasted links or encoded content, and an optional password field.
 
-No manual database migration is required.
+## Web UI NPVT/NPVS decrypter tool
 
-## Broader share-link compatibility
+The Web UI **Tools** section adds **NPVT/NPVS decrypter** at
+`/ui/tools/napsternet`. Upload an `.npvt`/`.npvs` file, paste encoded content,
+or provide a downloadable link. XRAT downloads when needed, decodes the input,
+and imports the extracted configs immediately. Optional naming and password
+fields are available, and the result shows the decoded links, creator messages,
+and import counts. Raw decoded blocks are shown when no importable links were
+extracted.
 
-- VLESS links without TLS or VLESS encryption are rejected before launching Xray
-  for public server addresses, with a clear configuration error instead of an
-  unexpected process exit. Xray 26.9.30+ prohibits them.
-- Legacy VLESS flows such as `xtls-rprx-direct-udp443` are rejected explicitly.
-- Known vendor and metadata parameters (`packetEncoding`, `eh`, `dialMode`,
-  `quicSecurity`, `fragment`, and similar fields) no longer block config
-  generation.
-- Empty, `none`, and legacy `tcp` header types are accepted as neutral for raw
-  TCP, WebSocket, and XHTTP transports.
-- WebSocket header maps, percent-encoded REALITY `spx`, XHTTP mode conflicts,
-  integral XHTTP numeric values, and malformed optional JSON extensions are
-  handled without discarding usable configs.
-- Hysteria2 links using `obfs` remain unsupported by the Xray generator; use the
-  sing-box engine for those configs.
+## SSH links and native OpenSSH runtime
 
-[Config generation guide](https://github.com/mhyrzt/xrat/blob/v0.37.1/docs/src/06-architecture/config-generation.md)
-· [Full changelog](https://github.com/mhyrzt/xrat/compare/v0.37.0...v0.37.1)
+`ssh://` share links are now parsed and imported, including links produced by
+the NPVT/NPVS decrypter. SSH profiles run with the host's native OpenSSH `ssh`
+client using dynamic SOCKS forwarding rather than Xray, V2Ray, or sing-box.
+
+SSH profiles support the local SOCKS inbound and TCP forwarding. XRAT reports
+clear errors when an SSH profile is combined with unsupported options such as
+HTTP/Shadowsocks inbounds, TUN, kill switch, or route-policy preview. Unix hosts
+can use OpenSSH askpass for password authentication; key or agent authentication
+works without storing a password.
+
+## Documentation
+
+README and protocol/import/Web UI docs cover the new decrypter, password
+behavior, and SSH limitations. The decoder is a Rust port of
+[NPVT-NPVS-Decrypter](https://github.com/aminbaghaeidev/NPVT-NPVS-Decrypter)
+with its bundled lookup tables.
+
+[Import guide](https://github.com/mhyrzt/xrat/blob/v0.38.0/docs/src/02-cli/import.md)
+· [Protocol details](https://github.com/mhyrzt/xrat/blob/v0.38.0/docs/src/05-reference/protocols.md)
+· [Full changelog](https://github.com/mhyrzt/xrat/compare/v0.37.1...v0.38.0)
