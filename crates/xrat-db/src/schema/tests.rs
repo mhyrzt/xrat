@@ -156,6 +156,41 @@ async fn sqlite_backfill_preserves_legacy_rows_with_colliding_v2_keys() {
 }
 
 #[tokio::test]
+async fn sqlite_backfill_repairs_escaped_links_and_recomputes_columns() {
+    let pool = memory_pool().await;
+    init_sqlite(&pool).await.expect("first migration run");
+    let raw_config = "vless://2f2d0c0d-334b-4f0a-8a42-d090618c9f55@example.com:443?security=reality&amp;pbk=key&amp;sid=abcd&amp;type=tcp#escaped";
+    sqlx::query(
+        "INSERT INTO configs (dedup_key, protocol, address, port, uuid, network, name, raw_config) VALUES ('v2|legacy', 'vless', 'example.com', 443, '2f2d0c0d-334b-4f0a-8a42-d090618c9f55', 'tcp', 'escaped', ?)",
+    )
+    .bind(raw_config)
+    .execute(&pool)
+    .await
+    .expect("escaped config should insert");
+
+    init_sqlite(&pool)
+        .await
+        .expect("escaped config repair should succeed");
+
+    let (tls, extensions_json, stored_raw): (Option<String>, Option<String>, String) =
+        sqlx::query_as("SELECT tls, extensions_json, raw_config FROM configs")
+            .fetch_one(&pool)
+            .await
+            .expect("repaired config should load");
+    assert_eq!(tls.as_deref(), Some("reality"));
+    let extensions: serde_json::Value =
+        serde_json::from_str(extensions_json.as_deref().unwrap()).unwrap();
+    assert_eq!(extensions["pbk"], "key");
+    assert_eq!(extensions["sid"], "abcd");
+    assert!(!stored_raw.contains("&amp;"));
+    assert!(stored_raw.contains("&pbk=key"));
+
+    init_sqlite(&pool)
+        .await
+        .expect("repair should be idempotent");
+}
+
+#[tokio::test]
 async fn sqlite_backfill_recovers_partially_migrated_collision() {
     let pool = memory_pool().await;
     init_sqlite(&pool).await.expect("first migration run");
