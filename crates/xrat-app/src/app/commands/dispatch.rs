@@ -6,7 +6,7 @@ pub async fn run(context: &AppContext, command: &Command) -> crate::app::Result<
         Command::Setup(args) => setup::run(context, args).await,
         Command::Install(args) => setup::install(context, args).await,
         Command::Import(args) => import::run(context, args).await,
-        Command::Add(args) => add::run(context, &args.input).await,
+        Command::Add(args) => add::run(context, &args.input, args.password.as_deref()).await,
         Command::List(args) => list::run(context, args).await,
         Command::Show(args) => lifecycle::show(context, args).await,
         Command::Enable(args) => lifecycle::enable(context, args).await,

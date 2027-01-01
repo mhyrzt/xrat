@@ -33,11 +33,12 @@ pub async fn run(context: &AppContext, args: &crate::cli::ImportArgs) -> crate::
     let result = if args.url_list {
         import_url_list(context, args).await
     } else {
-        crate::app::services::catalog_import::subscription(
+        crate::app::services::catalog_import::subscription_with_password(
             context,
             &args.input,
             args.name.as_deref(),
             &headers,
+            args.password.as_deref(),
         )
         .await
     };
@@ -93,6 +94,7 @@ async fn import_url_list(
     context: &AppContext,
     args: &crate::cli::ImportArgs,
 ) -> crate::app::Result<xrat_db::ImportSummary> {
-    let (source, nodes) = import::load_url_list(&args.input).await?;
+    let (source, nodes) =
+        import::load_url_list_with_password(&args.input, args.password.as_deref()).await?;
     import::persist_nodes(&context.db, source, &nodes, args.name.as_deref(), None).await
 }

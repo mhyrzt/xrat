@@ -71,6 +71,21 @@ pub(super) async fn spawn_runtime_with_ports(
                 config_path: process.paths.config_path,
             })
         }
+        RuntimeLaunchConfig::OpenSsh(config) => {
+            let process = xrat_engines::openssh::spawn_detached_with_ports(
+                &launch.binary_path,
+                runtime_dir,
+                session_id,
+                config,
+                Duration::from_millis(defaults::DEFAULT_XRAY_STARTUP_TIMEOUT_MS),
+                ports,
+            )
+            .await?;
+            Ok(SpawnedRuntime {
+                pid: process.pid,
+                config_path: process.known_hosts_path,
+            })
+        }
     }
 }
 
@@ -107,6 +122,10 @@ pub(super) fn validate_native_config(
     runtime_dir: &std::path::Path,
     spawner: std::sync::Arc<dyn xrat_support::process::ProcessSpawner>,
 ) -> crate::app::Result<()> {
+    if matches!(validator, RuntimeValidator::OpenSsh) {
+        return xrat_engines::openssh::validate_binary_with_spawner(binary_path, spawner)
+            .map_err(AppError::InvalidArgument);
+    }
     if matches!(validator, RuntimeValidator::Singbox) {
         xrat_engines::singbox::ensure_supported_binary_with_spawner(binary_path, spawner.clone())?;
     }
@@ -123,6 +142,7 @@ pub(super) fn validate_native_config(
         RuntimeLaunchConfig::Singbox(config) => {
             temporary.write_all(serde_json::to_string_pretty(config)?.as_bytes())?;
         }
+        RuntimeLaunchConfig::OpenSsh(_) => unreachable!("OpenSSH has no JSON config file"),
     }
     temporary.as_file_mut().flush()?;
     let path = temporary.path();
@@ -135,7 +155,7 @@ pub(super) fn validate_native_config(
         let variable = match validator {
             RuntimeValidator::V2ray => "V2RAY_LOCATION_ASSET",
             RuntimeValidator::Xray => "XRAY_LOCATION_ASSET",
-            RuntimeValidator::Singbox => "",
+            RuntimeValidator::Singbox | RuntimeValidator::OpenSsh => "",
         };
         if !variable.is_empty() {
             command.env(variable, directory);
@@ -148,7 +168,7 @@ pub(super) fn validate_native_config(
         RuntimeValidator::V2ray => {
             command.arg("test").arg("-c").arg(path);
         }
-        RuntimeValidator::Singbox => {}
+        RuntimeValidator::Singbox | RuntimeValidator::OpenSsh => {}
     }
     let output = command.stdin(Stdio::null()).output().map_err(|error| {
         AppError::XrayRuntime(

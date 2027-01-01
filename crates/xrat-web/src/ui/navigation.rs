@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 use icons::{
-    FileCode, Globe, Layers, LayoutDashboard, ListChecks, RefreshCw, Rss, ScrollText, Search,
-    Settings2, Shield, Terminal, UserRound, Users, Wrench,
+    FileCode, Globe, KeyRound, Layers, LayoutDashboard, ListChecks, RefreshCw, Rss, ScrollText,
+    Search, Settings2, Shield, Terminal, UserRound, Users, Wrench,
 };
 
 #[component]
@@ -33,6 +33,9 @@ pub fn PageIcon(title: String) -> Element {
         },
         "GeoIP lookup" => rsx! {
             Globe {}
+        },
+        "NPVT/NPVS decrypter" => rsx! {
+            KeyRound {}
         },
         "Rotation" => rsx! {
             RefreshCw {}
@@ -66,6 +69,7 @@ pub fn page_caption(title: &str) -> &'static str {
         "TCP scanner" => "Find reachable addresses from the XRAT host.",
         "Parse configs" => "Check configuration links without saving them.",
         "GeoIP lookup" => "Look up geographic information for an address or hostname.",
+        "NPVT/NPVS decrypter" => "Decode NapsternetV files and import their configurations.",
         "Host administration" => {
             "Manage the machine running XRAT. Changes also apply when connected remotely."
         }

@@ -26,6 +26,9 @@ one Rust CLI, TUI, and Web UI, with saved results you can return to later.
   process, and optionally rotate on a schedule or after health failures.
 - **Use it where you work.** Browse the TUI, proxy a shell session, configure
   desktop proxy settings, or export results for scripts.
+- **Decode NapsternetV files.** Import `.npvt` / `.npvs` files or download
+  them from links, including password-protected files, from the CLI and the
+  Web UI Tools page.
 
 <p align="center">
   <img src="docs/src/media/gif/tui.gif" alt="XRAT terminal UI showing proxy testing progress, config details, logs, and runtime status">
@@ -196,6 +199,14 @@ browser when the daemon is not hosting it. Use `xrat webui --no-open` on a
 headless host. See the [Web UI guide](docs/src/03-features/web-ui.md) for HTTPS,
 environment-backed password hashes, and additional user accounts.
 
+The Web UI **Tools** section includes an **NPVT/NPVS decrypter**. Upload a
+`.npvt` / `.npvs` file, paste encoded content, or provide a downloadable HTTP(S)
+link; XRAT downloads it when needed, decodes it, and imports the resulting
+configs immediately. Password-protected files can be opened with the optional
+password field, which is used only for that request and is not stored. The
+normal **Import configurations** dialog also accepts NPVT/NPVS files, links,
+pasted content, and passwords.
+
 The Web UI can also be installed from your browser's **Install app** or **Add to
 Home Screen** menu. Use HTTPS when accessing another host; HTTP works for
 installation on localhost. The installed app still requires a running XRAT
@@ -250,14 +261,27 @@ removed configs  0
 total configs    12
 ```
 
-Have a file instead? Plain link lists, base64 subscriptions, and complete Xray
-JSON profiles are detected automatically:
+Have a file instead? Plain link lists, base64 subscriptions, NapsternetV
+`.npvt` / `.npvs` files, and complete Xray JSON profiles are detected
+automatically:
 
 ```bash
 xrat import ./links.txt
 xrat import ./subscription.b64
+xrat import ./provider.npvs
+xrat import ./provider.npvt --name "Provider"
+xrat import https://provider.example/provider.npvs --password 'file-password'
 xrat import ./xray.json --name london-vpn
 ```
+
+NPVT/NPVS inputs are decoded into standard links and then parsed into configs.
+When the input is an HTTP(S) URL, XRAT downloads it first using the same safe
+HTTP path as subscription imports, then detects and decodes the response.
+Passwords are one-shot: they are not saved for future subscription refreshes,
+and a password-protected URL must be re-imported with `--password` to decode it
+again. Imported SSH links (`ssh://`) run through the host's native OpenSSH
+client (`ssh`) rather than Xray, V2Ray, or sing-box; see the protocol notes
+below.
 
 Complete Xray profiles preserve the original JSON, including DNS, routing and
 custom transport fields. They require Xray and a local SOCKS/HTTP inbound;
@@ -331,10 +355,14 @@ configs can run:
 | HTTP/HTTPS  |    ✅     |     ✅     |    ✅    |
 | SOCKS5      |    ✅     |     ✅     |    ✅    |
 | Hysteria2   |    ✅     |     ❌     |    ✅    |
+| SSH         |    ❌     |     ❌     |    ❌    |
 
 ✅ Managed runtime and test probe supported · ❌ Not supported. Individual links
 may contain options an engine cannot represent; XRAT reports those before
-launch. See [protocol details](docs/src/05-reference/protocols.md) for limits.
+launch. SSH configs are handled outside the proxy engines by the host's native
+OpenSSH client (`ssh`) and expose only the local SOCKS inbound; TUN, kill switch,
+HTTP/Shadowsocks inbounds, and route-policy preview are unavailable for SSH
+profiles. See [protocol details](docs/src/05-reference/protocols.md) for limits.
 
 XRAT deduplicates configs as it imports them. Once imported, they are available
 in both `xrat list configs` and the TUI. See the
@@ -671,3 +699,7 @@ Completed and archived work remains available in closed issues. Historical
 
 Some functionalities in XRAT have been inspired by
 [xray-knife](https://github.com/lilendian0x00/xray-knife).
+
+The NPVT/NPVS decoder is a Rust port of
+[NPVT-NPVS-Decrypter](https://github.com/aminbaghaeidev/NPVT-NPVS-Decrypter)
+with its bundled lookup tables.

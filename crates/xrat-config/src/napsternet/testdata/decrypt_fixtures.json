@@ -1,0 +1,65 @@
+{
+ "npvs_open.npvs": {
+  "content_base64": "TlBWTzEKeyJjb25maWdzIjogW3sibmFtZSI6ICJEZW1vIiwgImFkZHJlc3MiOiAiZXhhbXBsZS5jb20iLCAidjJyYXlQcm9maWxlIjogeyJjb25maWdUeXBlIjogIjUiLCAic2VydmVyIjogImV4YW1wbGUuY29tIiwgInNlcnZlclBvcnQiOiAiNDQzIiwgInBhc3N3b3JkIjogIm5wdnMxOk1EQXdNREF3TURBdE1EQXdNQzB3TURBd0xUQXdNREF0TURBd01EQXdNREF3TURBeCIsICJuZXR3b3JrIjogIndzIiwgInBhdGgiOiAiL3dzIiwgImhvc3QiOiAiY2RuLmV4YW1wbGUuY29tIiwgInNlY3VyaXR5IjogInRscyIsICJzbmkiOiAiY2RuLmV4YW1wbGUuY29tIiwgImZpbmdlclByaW50IjogImNocm9tZSIsICJyZW1hcmtzIjogIkRlbW8gVkxFU1MifX1dfQ==",
+  "password": null,
+  "links": [
+   "vless://00000000-0000-0000-0000-000000000001@example.com:443?encryption=none&fp=chrome&host=cdn.example.com&path=%2Fws&security=tls&sni=cdn.example.com&type=ws#Demo%20VLESS"
+  ],
+  "raw_blocks": [],
+  "creator_message": ""
+ },
+ "npvs_gen1_appkey.npvs": {
+  "content_base64": "TlBWUwEAAADNeyJjb25maWdJZCI6ImNmZy1kZW1vIiwicG9saWN5Ijp7ImRpc3BsYXlNZXNzYWdlIjoiSGVsbG8gZnJvbSBjcmVhdG9yIn0sImFwcEtleSI6eyJzYWx0IjoiMDBPZWZnYWNfQnB0S2VGLVYwdkdFQSIsIndyYXAiOiJQNkU4VjU2LWhqRVRRU0o3bndwVXI4bVhmXzR0cGRxSTJjSW9uTEJPM0ZlNzdkRUcxZC1yUVJlc25HanlFb0hFcEZuS1k1YjNkS21tRGRzTiJ9fZlPXgcF2+bebkCFsgAAAWrB0sr3W0lUHXD1FD/gxAIbamBeJsN45ysfoUT4KoipfTlcqONlc0FEqVcdZ2HiRu8bByxxjer+LUnURP27u9AdLbqjDVV4+vzwy4VrOta8487NvI0yZ0LiyvtGES4iHrsPJeJHHsr+doP3uQ3QoDn4Ev9gfDE3DawIJtwq90u1H5+aUStaBf23Q8idbBRavpwbANybhCj+DUHob6vdNp4dS4hzgVpAF7a2yZC/VCdEOmQxDqcysQLGAhhNTE7cDoOuISSwah5889+L6a2cCcDtcLfMjCIZNtfY8X7oQqoANcBlVoOA82olxVXwviARyB2FN7MFlRv/97yL5AY63EoQrqAwsBsMlb5yZ4Iv/1zrsWkhGDKn7mw9nf79IYHRXc93+wxJogEWZR7t8WsJAS+sQEomwUlhtfEfFMgeoGYJZphBt5uIwdPS4V8WcJxN6SKCAjm+X3SSSEW431eiB4jhZO7jkURsyBGoTQ==",
+  "password": null,
+  "links": [
+   "vless://00000000-0000-0000-0000-000000000001@example.com:443?encryption=none&fp=chrome&host=cdn.example.com&path=%2Fws&security=tls&sni=cdn.example.com&type=ws#Demo%20VLESS"
+  ],
+  "raw_blocks": [],
+  "creator_message": "Hello from creator"
+ },
+ "npvs_gen1_password.npvs": {
+  "content_base64": "TlBWUwEAAADXeyJjb25maWdJZCI6ImNmZy1kZW1vIiwicG9saWN5Ijp7ImRpc3BsYXlNZXNzYWdlIjoiTG9ja2VkIG5vdGUifSwicGFzc3BocmFzZSI6eyJzYWx0IjoiWWx5Rzd5bzI5dkE2ZGpEY2sxZHJFdyIsIndyYXAiOiJZc2dNVDlWWFFwTE9NZEFQUUFqeFliT3FBTGxXVUJ6Z2xYM2dfbWowRUFKRXdlcUFKR2JBMVRmbzlHZm1HZTRqU1l3Q0lJZ0MwQlJyY2VVQSIsIml0ZXJzIjoxMDAwfX3Xd00PDD8h/Bb35bQAAAFqCQ/KZURuu5Uu1Hztm2Fhpxi9Ocdln78x5X0fn2SqfOF08qpRmi6kCZ1rjrxqfdIGE2TZtK8R+QeLplYpUS37Z8k/jySBTbZ1mFmsiJ8hsp3uh9arDtWKEWdUTIRnnhhUqSzxb5reiGffnoJkQXe9moUPITavH2BQfhNRGeylxjaB7Oe9oox1q0lz1/KsjnwC6gbsqnEEPdzqiRz24thtlv4kZMnVhTM/ToZghDo1LVNxNw+CbPimaaMy1PvIP1j0x4evOdy6/IQfVdwgAgg6UmnAMGdWm2IzdKWdPCoVC8Mn+VAnd8qlgbOMQKm2yl5BmIOgav6y1HRriEz9oKClaxnLClO+bOsUufWbJW8r1l8kuHgTduh2SQuTvgzbIuTMLGZVIBAnJ0hex0E2lwBNpnj9EJ99XRyG+wASzRnbVoKlk7JC7Z4GLm9/HcT4WbFn6p3ruTqYQ1QAY8aokUKb9KBJN9J/WF++Y1c=",
+  "password": "secret-pass",
+  "links": [
+   "vless://00000000-0000-0000-0000-000000000001@example.com:443?encryption=none&fp=chrome&host=cdn.example.com&path=%2Fws&security=tls&sni=cdn.example.com&type=ws#Demo%20VLESS"
+  ],
+  "raw_blocks": [],
+  "creator_message": "Locked note"
+ },
+ "npvs_gen2_password.npvs": {
+  "content_base64": "TlBWUwUAAADEASkX0WLQ9Ult6pEcur29dOgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAPo3vHGS6qd95W4ejoiWedhsfq4PCCqOdJxwd7c9lYr9BkKEGsv3MRsyPbTL6JGyQ1y6aGP2xaA5j7HdVe/1La3fyC7HSX6OWh/B2lRWwAAADu9MSLBjrvctP3FYku80VCTvt/186TglCnZBHYIAFbQEZulUDhb7ifrt0XWlAiYz7DEk2ZIhVxy+89e24UjctNLjcgp+FgGCAAAAapOUEYBwnimf+x2YlqTTv9dtVjKi9ryY1jsQFOpjxBj6jYsR7gAAwABAAAAG/2VLiGzuWmtOS4rZIugfVfwPEiXljf4YkWbowACAAAANv9RJaFx/PgMx8EeQcVaNUmG3ZsK9qVKC71R2ttaSI5fKiHqOVrGC2iHMx8wpqr8gkYN2UGKCP//AAABIRoCvkxBicKkhC9CWCm5KMNdQXjvUmMgIGwxNKtlDHQ7YtBccyp29kLPLiofyWJtJuEZyZN69W3Yi2c2pO4scQPixuIPfpgF8ImvVZimOZ447g1uNGNCFWq5ZdL0gdhXaZkX/hTATIFGcX+/IUZ2nhe093hmwtlLac7ByQUO99XziOMJSUf4dTZHrPA5wAq7L/cRKBj3mirG1GlCwMylboSHn5oAoU4LbG/8BPHE/TiKKe2wCZYtj+e1tlNzl0fnPswNgjhdMFWepm1FoGVs8zEc3I6FbzRm4OtZAL22ZlPpDEE093EbWaTP3doQccinAVv6A8wTl72D5aPbyTJHS9gkYbi2CrbHQFa9nDDRDJQDQSiBWXjHxqSlOec8Y496WwI=",
+  "password": "secret-pass",
+  "links": [
+   "vless://00000000-0000-0000-0000-000000000002@example.com:443?encryption=none&host=cdn.example.com&path=%2Fg2&security=tls&sni=cdn.example.com&type=ws#Gen2%20Node"
+  ],
+  "raw_blocks": [],
+  "creator_message": "Gen2 note"
+ },
+ "npvs_gen2_appkey.npvs": {
+  "content_base64": "TlBWUwUAAADCAZsE+D/clbBA13PpH5OiY84AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAACghsUs3sy2aBwhuOQNFgwguFUg20WkND5LUuW10TyajVmIoL85UPhl+PHAtoCOWQK2snKqAiczIfzecK/nH9san9CgW5akiv1c/CysAAAA7JvzucVWEfvULUe3zeZfeF0XMJ97I8FoAQqPxiMQW0coEmfkkxblFzlCAq25H053dpU1ul4XCxvEA3wUU75Up44vhe1FcoZIAAAGqTlBGARnQdDKTlPHqGC55vIudXH1n2zaSD6LdVZvcNBajXo40AAMAAQAAABu6vlAQOMA+4roXJhTOs/uvcmWzUOoq9CoppIQAAgAAADbOVk3NDdbGvTauYAp4DHsNbp3AaO3ad88jrGjT3P4LwOQ8VrLt6/XTrzXYIYfax93zHdRb/5j//wAAASFsNrubqtGa+N6m70xpT34Ev+jHe6j6/yHmIKnh2krcRUeCauy3XuzPx2viUFgG4fUxa0mAfhH+yaSaKV0KNkK7RH/t23UpJpy+xxrscDkRf5xlWwLJ0Z4/ThwZmskY6eK3TuWMdTmYpCMWijsAa4KzEIW/i7F2N6iCvpF5qKsF25SA37X3TnPGvuQz+696Ohue8lkgkzYt4c00Ukt2tJ0K01HxVvRU4BfNOQf7mvVg4kmZwdMsiPujSI9t11mA4zpkTj5fOSZZIHxJbSoe3H5PQL8lxOWN2xG1mWHkzfm0CVwKuQ8B7EqPvRARF77K0XiBvMhxdeKrYg6uJJETXt6OzzymdAYTjZGLENamfIExJlStyLPS3vyjKDdt9TplJDsN",
+  "password": null,
+  "links": [
+   "vless://00000000-0000-0000-0000-000000000002@example.com:443?encryption=none&host=cdn.example.com&path=%2Fg2&security=tls&sni=cdn.example.com&type=ws#Gen2%20Node"
+  ],
+  "raw_blocks": [],
+  "creator_message": "Gen2 note"
+ },
+ "npvt.npvt": {
+  "content_base64": "TlBWVDFMSVRhcjdsVDFLWlowZlhUS2tzRkdzb2UydWhWTS96MFJJelBILzQyNENoV0h0WHRYQ1M3b1JlTUNGcXgvTHBsQlV6WTdCWTFzWFpHZ3ZwWTViT3daY1ZzeHVaZVA3SUNScFRCQWJIR3JXcFZWZFBkUVNhNzkxNk9TMCt4c3VJbXlWbkcvMTBrL0NWRWpGOEM4b1d5YUpjUzErWlZkUEppUnQxMENPV2pzRlRkVHNDckFuYjgvRkNkQ2xhemRiSmxNRS9ENWtveS9IbEVqRnRLb3lUeU5BOE1tYmtJWnU3MVZKN0lTcjdMOGpRdUVZUzVDR2J1dDFTZWJrcWplT0FvbUI3YTdFd2hzU2dQalBKYXNlQ3hKdXNjbHZsWklyWUhYbzYxVmVSKzRDaXFIdHptU3lMOC9FU014Qjc5MEtkOC8xSEU1VjE0dlhvSmpOVmFzVUduWnhaTzNmMUJkT1RtUnRxekNiRlU0aWFHVXQyckFuYjhVZ0RBT3gvckhLOTBYVm1hNmxjNy9OcEVqR0VUL1NxbmRrQk8zZWRNZE9UK1JzMmxDUHlzcHlhbkhKYjdYVHUvcHcvZEFVQ3ppb1poYTFPVTMzUVRqVUJHMDlZPQ==",
+  "password": null,
+  "links": [
+   "trojan://00000000-0000-0000-0000-000000000001@example.com:443?type=ws&security=tls&sni=cdn.example.com&path=%2Fws&host=cdn.example.com&fp=chrome&allowInsecure=0#Demo%20VLESS"
+  ],
+  "raw_blocks": [],
+  "creator_message": ""
+ },
+ "npvs_gen1_base64.txt": {
+  "content_base64": "VGxCV1V3RUFBQURYZXlKamIyNW1hV2RKWkNJNkltTm1aeTFrWlcxdklpd2ljRzlzYVdONUlqcDdJbVJwYzNCc1lYbE5aWE56WVdkbElqb2lURzlqYTJWa0lHNXZkR1VpZlN3aWNHRnpjM0JvY21GelpTSTZleUp6WVd4MElqb2lXV3g1UnpkNWJ6STVka0UyWkdwRVkyc3haSEpGZHlJc0luZHlZWEFpT2lKWmMyZE5WRGxXV0ZGd1RFOU5aRUZRVVVGcWVGbGlUM0ZCVEd4WFZVSjZaMnhZTTJkZmJXb3dSVUZLUlhkbGNVRktSMkpCTVZSbWJ6bEhabTFIWlRScVUxbDNRMGxKWjBNd1FsSnlZMlZWUVNJc0ltbDBaWEp6SWpveE1EQXdmWDNYZDAwUEREOGgvQmIzNWJRQUFBRnFDUS9LWlVSdXU1VXUxSHp0bTJGaHB4aTlPY2Rsbjc4eDVYMGZuMlNxZk9GMDhxcFJtaTZrQ1oxcmpyeHFmZElHRTJUWnRLOFIrUWVMcGxZcFVTMzdaOGsvanlTQlRiWjFtRm1zaUo4aHNwM3VoOWFyRHRXS0VXZFVUSVJubmhoVXFTenhiNXJlaUdmZm5vSmtRWGU5bW9VUElUYXZIMkJRZmhOUkdleWx4amFCN09lOW9veDFxMGx6MS9Lc2pud0M2Z2JzcW5FRVBkenFpUnoyNHRodGx2NGtaTW5WaFRNL1RvWmdoRG8xTFZOeE53K0NiUGltYWFNeTFQdklQMWoweDRldk9keTYvSVFmVmR3Z0FnZzZVbW5BTUdkV20ySXpkS1dkUENvVkM4TW4rVkFuZDhxbGdiT01RS20yeWw1Qm1JT2dhdjZ5MUhScmlFejlvS0NsYXhuTENsTytiT3NVdWZXYkpXOHIxbDhrdUhnVGR1aDJTUXVUdmd6Ykl1VE1MR1pWSUJBbkowaGV4MEUybHdCTnBuajlFSjk5WFJ5Ryt3QVN6Um5iVm9LbGs3SkM3WjRHTG05L0hjVDRXYkZuNnAzcnVUcVlRMVFBWThhb2tVS2I5S0JKTjlKL1dGKytZMWM9",
+  "password": "secret-pass",
+  "links": [
+   "vless://00000000-0000-0000-0000-000000000001@example.com:443?encryption=none&fp=chrome&host=cdn.example.com&path=%2Fws&security=tls&sni=cdn.example.com&type=ws#Demo%20VLESS"
+  ],
+  "raw_blocks": [],
+  "creator_message": "Locked note"
+ }
+}

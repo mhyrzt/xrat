@@ -190,6 +190,28 @@ fn rejects_malformed_subscription_headers() {
 }
 
 #[test]
+fn parses_import_and_add_password_flags() {
+    let cli = Cli::try_parse_from([
+        "xrat",
+        "import",
+        "provider.npvs",
+        "--password",
+        "secret-pass",
+    ])
+    .unwrap();
+    match cli.command {
+        Command::Import(args) => assert_eq!(args.password.as_deref(), Some("secret-pass")),
+        _ => panic!("expected import command"),
+    }
+    let cli =
+        Cli::try_parse_from(["xrat", "add", "provider.npvs", "--password", "secret-pass"]).unwrap();
+    match cli.command {
+        Command::Add(args) => assert_eq!(args.password.as_deref(), Some("secret-pass")),
+        _ => panic!("expected add command"),
+    }
+}
+
+#[test]
 fn import_without_input_reports_missing_argument() {
     let error = Cli::try_parse_from(["xrat", "import"]).expect_err("input should be required");
     let rendered = error.to_string();

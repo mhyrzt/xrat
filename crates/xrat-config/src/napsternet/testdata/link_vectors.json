@@ -1,0 +1,258 @@
+{
+ "vless": {
+  "input": {
+   "name": "VL",
+   "address": "fallback.example",
+   "v2rayProfile": {
+    "configType": 5,
+    "server": "v.example",
+    "serverPort": 443,
+    "password": "uuid-1",
+    "network": "ws",
+    "path": "/p",
+    "host": "h.example",
+    "security": "tls",
+    "sni": "s.example",
+    "fingerPrint": "chrome",
+    "alpn": "h2,http/1.1",
+    "tlsAllowInsecure": true,
+    "flow": "xtls-rprx-vision",
+    "method": "none",
+    "remarks": "V Less"
+   }
+  },
+  "link": "vless://uuid-1@v.example:443?allowInsecure=1&alpn=h2%2Chttp%2F1.1&encryption=none&flow=xtls-rprx-vision&fp=chrome&host=h.example&path=%2Fp&security=tls&sni=s.example&type=ws#V%20Less",
+  "extract": [
+   "trojan://uuid-1@v.example:443?type=ws&security=tls&sni=s.example&path=%2Fp&host=h.example&alpn=h2%2Chttp%2F1.1&fp=chrome&flow=xtls-rprx-vision&allowInsecure=0#V%20Less"
+  ]
+ },
+ "vless_reality": {
+  "input": {
+   "name": "R",
+   "v2rayProfile": {
+    "configType": 5,
+    "server": "r.example",
+    "serverPort": 443,
+    "password": "uuid-2",
+    "network": "grpc",
+    "serviceName": "svc",
+    "mode": "multi",
+    "authority": "auth",
+    "security": "reality",
+    "sni": "sni.example",
+    "fingerPrint": "firefox",
+    "publicKey": "pk",
+    "shortId": "sid",
+    "spiderX": "/spx",
+    "remarks": "Reality"
+   }
+  },
+  "link": "vless://uuid-2@r.example:443?authority=auth&encryption=none&fp=firefox&mode=multi&pbk=pk&security=reality&serviceName=svc&sid=sid&sni=sni.example&spx=%2Fspx&type=grpc#Reality",
+  "extract": [
+   "trojan://uuid-2@r.example:443?type=grpc&security=reality&sni=sni.example&fp=firefox&pbk=pk&sid=sid&allowInsecure=0#Reality"
+  ]
+ },
+ "trojan": {
+  "input": {
+   "name": "TR",
+   "v2rayProfile": {
+    "configType": 6,
+    "server": "t.example",
+    "serverPort": 8443,
+    "password": "p@ss word",
+    "network": "ws",
+    "path": "/t",
+    "host": "th",
+    "security": "tls",
+    "sni": "ts",
+    "allowInsecure": "1",
+    "flow": "xtls-rprx-vision",
+    "remarks": "Tro jan"
+   }
+  },
+  "link": "trojan://p%40ss%20word@t.example:8443?flow=xtls-rprx-vision&host=th&path=%2Ft&security=tls&sni=ts&type=ws#Tro%20jan",
+  "extract": [
+   "trojan://p@ss word@t.example:8443?type=ws&security=tls&sni=ts&path=%2Ft&host=th&flow=xtls-rprx-vision&allowInsecure=0#Tro%20jan"
+  ]
+ },
+ "vmess": {
+  "input": {
+   "name": "VM",
+   "v2rayProfile": {
+    "configType": 1,
+    "server": "v.example",
+    "serverPort": 443,
+    "password": "uuid-vm",
+    "alterId": "2",
+    "method": "aes-128-gcm",
+    "network": "grpc",
+    "mode": "multi",
+    "serviceName": "svc",
+    "host": "hh",
+    "security": "tls",
+    "sni": "vs",
+    "tlsAllowInsecure": "yes",
+    "remarks": "VMess"
+   }
+  },
+  "link": "vmess://eyJhZGQiOiJ2LmV4YW1wbGUiLCJhaWQiOiIyIiwiYWxwbiI6IiIsImZwIjoiIiwiaG9zdCI6ImhoIiwiaWQiOiJ1dWlkLXZtIiwiaW5zZWN1cmUiOiIxIiwibmV0IjoiZ3JwYyIsInBhdGgiOiJzdmMiLCJwb3J0IjoiNDQzIiwicHMiOiJWTWVzcyIsInNjeSI6ImFlcy0xMjgtZ2NtIiwic25pIjoidnMiLCJ0bHMiOiJ0bHMiLCJ0eXBlIjoibXVsdGkiLCJ2IjoiMiJ9",
+  "extract": [
+   "trojan://uuid-vm@v.example:443?type=grpc&security=tls&sni=vs&host=hh&allowInsecure=0#VMess"
+  ]
+ },
+ "ss": {
+  "input": {
+   "name": "SS",
+   "v2rayProfile": {
+    "configType": 3,
+    "server": "s.example",
+    "serverPort": 8388,
+    "password": "secret",
+    "method": "chacha20-ietf-poly1305",
+    "remarks": "Shad"
+   }
+  },
+  "link": "ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpzZWNyZXQ=@s.example:8388#Shad",
+  "extract": [
+   "trojan://secret@s.example:8388?type=tcp&security=tls&allowInsecure=0#Shad"
+  ]
+ },
+ "ssh": {
+  "input": {
+   "name": "SH",
+   "sshConfig": {
+    "sshHost": "ssh.example",
+    "sshPort": 22,
+    "sshUsername": "user name",
+    "sshPassword": "p@ss word",
+    "sshConfigType": "1",
+    "httpProxy": "127.0.0.1:8080",
+    "payload": "payload"
+   }
+  },
+  "link": "ssh://user%20name:p%40ss%20word@ssh.example:22?httpProxy=127.0.0.1%3A8080&remarks=SH&sshConfigType=1#payload",
+  "extract": []
+ },
+ "socks": {
+  "input": {
+   "name": "SO",
+   "address": "so.example",
+   "socksConfig": {
+    "server": "so2.example",
+    "serverPort": 1080,
+    "username": "u",
+    "password": "p@ss",
+    "localPort": 1081
+   }
+  },
+  "link": "socks://u:p%40ss@so2.example:1080?remarks=SO&password=p%40ss&username=u",
+  "extract": []
+ },
+ "http": {
+  "input": {
+   "name": "HT",
+   "httpConfig": {
+    "server": "h.example",
+    "serverPort": 8080,
+    "username": "u",
+    "password": "p",
+    "tls": "true"
+   }
+  },
+  "link": "http://u:p@h.example:8080?remarks=HT&password=p&tls=true&username=u",
+  "extract": []
+ },
+ "legacy_vless": {
+  "input": {
+   "name": "LV",
+   "address": "legacy.example",
+   "v2rayProfile": {
+    "protocol": "vless",
+    "address": "legacy.example",
+    "port": 443,
+    "uuid": "uuid-3",
+    "network": "tcp",
+    "headerType": "http",
+    "host": "lh",
+    "path": "/lp",
+    "security": "tls",
+    "sni": "ls",
+    "fingerPrint": "fp",
+    "alpn": "h2",
+    "flow": "flow",
+    "remarks": "Legacy V"
+   }
+  },
+  "link": "ss://YWVzLTI1Ni1nY206@legacy.example:443#Legacy%20V",
+  "extract": [
+   "ss://YWVzLTI1Ni1nY206@legacy.example:443#Legacy%20V"
+  ]
+ },
+ "legacy_trojan": {
+  "input": {
+   "name": "LT",
+   "v2rayProfile": {
+    "protocol": "trojan",
+    "address": "lt.example",
+    "port": 443,
+    "password": "pw",
+    "sni": "lt",
+    "insecure": true,
+    "remarks": "Legacy T"
+   }
+  },
+  "link": "trojan://pw@lt.example:443?type=tcp&security=tls&sni=lt&allowInsecure=1#Legacy%20T",
+  "extract": [
+   "trojan://pw@lt.example:443?type=tcp&security=tls&sni=lt&allowInsecure=1#Legacy%20T"
+  ]
+ },
+ "legacy_vmess": {
+  "input": {
+   "name": "LM",
+   "v2rayProfile": {
+    "protocol": "vmess",
+    "address": "lm.example",
+    "port": 443,
+    "id": "uuid-4",
+    "alterId": 1,
+    "network": "ws",
+    "path": "/w",
+    "host": "mh",
+    "tls": "tls",
+    "remarks": "Legacy M"
+   }
+  },
+  "link": "ss://YWVzLTI1Ni1nY206@lm.example:443#Legacy%20M",
+  "extract": [
+   "ss://YWVzLTI1Ni1nY206@lm.example:443#Legacy%20M"
+  ]
+ },
+ "legacy_ss": {
+  "input": {
+   "name": "LS",
+   "v2rayProfile": {
+    "protocol": "shadowsocks",
+    "address": "ls.example",
+    "port": 8388,
+    "method": "aes-256-gcm",
+    "password": "p",
+    "remarks": "Legacy S"
+   }
+  },
+  "link": "ss://YWVzLTI1Ni1nY206cA==@ls.example:8388#Legacy%20S",
+  "extract": [
+   "ss://YWVzLTI1Ni1nY206cA==@ls.example:8388#Legacy%20S"
+  ]
+ },
+ "outbound": {
+  "input": {
+   "name": "OB",
+   "address": "fold.example",
+   "v2rayJson": "{\"outbounds\": [{\"protocol\": \"vless\", \"settings\": {\"vnext\": [{\"address\": \"ob.example\", \"port\": 443, \"users\": [{\"id\": \"uuid-ob\"}]}]}, \"streamSettings\": {\"network\": \"ws\", \"security\": \"tls\", \"wsSettings\": {\"path\": \"/ob\", \"headers\": {\"Host\": \"obh\"}}, \"tlsSettings\": {\"serverName\": \"obs\", \"fingerprint\": \"chrome\", \"alpn\": [\"h2\", \"http/1.1\"], \"allowInsecure\": true}}}]}"
+  },
+  "link": "vless://uuid-ob@ob.example:443?type=ws&security=tls&path=%2Fob&host=obh&sni=obs&fp=chrome&alpn=h2%2Chttp%2F1.1&allowInsecure=1#OB",
+  "extract": [
+   "vless://uuid-ob@ob.example:443?type=ws&security=tls&path=%2Fob&host=obh&sni=obs&fp=chrome&alpn=h2%2Chttp%2F1.1&allowInsecure=1#OB"
+  ]
+ }
+}

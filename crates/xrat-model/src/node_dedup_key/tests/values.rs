@@ -11,6 +11,7 @@ fn covers_all_protocol_variants() {
         (Protocol::Http, "http"),
         (Protocol::Socks5, "socks5"),
         (Protocol::Hy2, "hy2"),
+        (Protocol::Ssh, "ssh"),
     ];
 
     for (protocol, expected_name) in protocols {

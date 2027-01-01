@@ -38,19 +38,27 @@ Use `xrat connect <ref>` when you want to start a proxy runtime. Use
 Add a single config URI directly to the database.
 
 ```bash
-xrat add <input>
+xrat add <input> [--password <password>]
 ```
 
 ### Arguments
 
 | Argument | Description                                                                                   |
 | -------- | --------------------------------------------------------------------------------------------- |
-| `input`  | Config URI: `vless://...`, `vmess://...`, `ss://...`, `trojan://...`, `hysteria2://...`, etc. |
+| `input`  | Config URI, or a local `.npvt` / `.npvs` / text file containing one config                     |
+
+### Options
+
+| Option                 | Description                                              |
+| ---------------------- | -------------------------------------------------------- |
+| `--password <PASSWORD>` | One-shot password for password-protected NPVT/NPVS input |
 
 ### Examples
 
 ```bash
 xrat add "vless://uuid@example.com:443?type=ws&security=tls#Node"
+xrat add ./single-config.npvs
+xrat add ./locked-single.npvt --password 'file-password'
 ```
 
 Unlike `xrat import`, `xrat add` does not create or update a subscription source

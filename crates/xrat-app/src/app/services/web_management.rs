@@ -75,12 +75,57 @@ pub(crate) async fn execute(
         Action::Add { input } => {
             super::catalog_import::add(context, &input).await?;
         }
-        Action::Import { input, name } => {
+        Action::Import {
+            input,
+            name,
+            password,
+            filename,
+            content_base64,
+        } => {
+            let password = password
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty());
+            let filename = filename
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty());
+            if let Some(encoded) = content_base64
+                .as_deref()
+                .filter(|value| !value.trim().is_empty())
+            {
+                use base64::Engine;
+                let bytes = base64::engine::general_purpose::STANDARD
+                    .decode(encoded.split_whitespace().collect::<String>().as_bytes())
+                    .map_err(|_| {
+                        app::AppError::InvalidArgument("uploaded file is not valid base64".into())
+                    })?;
+                if super::xray_profiles::parse(&bytes)?.is_some() {
+                    return Err(app::AppError::InvalidArgument("Complete Xray profiles require local CLI/TUI import; remote uploads cannot provision arbitrary engine configuration".into()));
+                }
+                let value = filename.unwrap_or("web upload").to_string();
+                let source = xrat_db::ImportSource {
+                    kind: xrat_db::SourceKind::File,
+                    value,
+                    name: filename.map(str::to_string),
+                };
+                let summary = super::catalog_import::persist_content_with_password(
+                    context,
+                    source,
+                    &bytes,
+                    name.as_deref(),
+                    &Default::default(),
+                    password,
+                )
+                .await?;
+                return Ok(format!("Imported {} configs", summary.imported_configs));
+            }
             if super::xray_profiles::parse(input.as_bytes())?.is_some() {
                 return Err(app::AppError::InvalidArgument("Complete Xray profiles require local CLI/TUI import; remote uploads cannot provision arbitrary engine configuration".into()));
             }
             if !input.starts_with("http://") && !input.starts_with("https://") {
-                let nodes = app::import::parse_nodes(input.as_bytes())?;
+                let nodes =
+                    app::import::parse_nodes_with_options(input.as_bytes(), filename, password)?;
                 if nodes.is_empty() {
                     return Err(app::AppError::NoSupportedConfig);
                 }
@@ -89,7 +134,7 @@ pub(crate) async fn execute(
                     value: "web upload".into(),
                     name: name.clone(),
                 };
-                super::catalog_import::persist_nodes(
+                let summary = super::catalog_import::persist_nodes(
                     context,
                     source,
                     &nodes,
@@ -97,15 +142,17 @@ pub(crate) async fn execute(
                     None,
                 )
                 .await?;
-            } else {
-                super::catalog_import::subscription(
-                    context,
-                    &input,
-                    name.as_deref(),
-                    &Default::default(),
-                )
-                .await?;
+                return Ok(format!("Imported {} configs", summary.imported_configs));
             }
+            let summary = super::catalog_import::subscription_with_password(
+                context,
+                &input,
+                name.as_deref(),
+                &Default::default(),
+                password,
+            )
+            .await?;
+            return Ok(format!("Imported {} configs", summary.imported_configs));
         }
         Action::Enable { id } => {
             services

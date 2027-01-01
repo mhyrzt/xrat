@@ -1,7 +1,8 @@
 # Protocols
 
-xrat supports 7 proxy protocols, each with specific URI formats, configuration
-fields, and engine routing.
+xrat supports 8 proxy protocols, each with specific URI formats, configuration
+fields, and engine routing. SSH uses the host's native OpenSSH client rather
+than an Xray, V2Ray, or sing-box outbound.
 
 ## Supported Protocols
 
@@ -14,6 +15,22 @@ fields, and engine routing.
 | HTTP        | `http://` / `https://`    | Yes  | Yes      | Yes    |
 | SOCKS5      | `socks5://`               | Yes  | Yes      | Yes    |
 | Hysteria2   | `hysteria2://` / `hy2://` | Yes  | Yes      | Yes    |
+| SSH         | `ssh://`                  | No   | No       | Yes    |
+
+## SSH
+
+**Scheme**: `ssh://`
+
+```text
+ssh://<username>:<password>@<host>:<port>?remarks=<name>&sshConfigType=<type>&httpProxy=<proxy>#<payload>
+```
+
+XRAT runs SSH profiles with the host's `ssh` (OpenSSH) executable using
+dynamic SOCKS forwarding (`ssh -N -D`). It requires the local SOCKS inbound and
+supports TCP forwarding only. HTTP/Shadowsocks inbounds, TUN, kill switch,
+statistics, and route-policy preview are not available for SSH profiles.
+Password authentication uses OpenSSH's `askpass` helper on Unix; keys or an SSH
+agent work without a password on supported hosts.
 
 ---
 

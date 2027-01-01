@@ -292,7 +292,7 @@ fn SidebarBody(
                         "Tools"
                     }
                     SidenavMenu {
-                        for title in ["TCP scanner", "Parse configs", "GeoIP lookup"] {
+                        for title in ["TCP scanner", "Parse configs", "GeoIP lookup", "NPVT/NPVS decrypter"] {
                             NavItem { title, page }
                         }
                     }

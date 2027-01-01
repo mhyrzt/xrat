@@ -30,6 +30,13 @@ pub struct ImportArgs {
         help = "HTTP header for URL subscriptions (repeatable). Saved for future updates; replaces stored headers."
     )]
     pub headers: Vec<(HeaderName, HeaderValue)>,
+
+    #[arg(
+        long = "password",
+        value_name = "PASSWORD",
+        help = "Password for password-protected NPVT/NPVS files. Not stored for future refreshes."
+    )]
+    pub password: Option<String>,
 }
 
 fn parse_header(value: &str) -> Result<(HeaderName, HeaderValue), String> {

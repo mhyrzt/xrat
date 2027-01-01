@@ -148,6 +148,82 @@ async fn hy2_launch_uses_configured_xray_runtime() {
 }
 
 #[tokio::test]
+async fn ssh_launch_uses_native_openssh_socks_forwarding() {
+    let context = test_context().await;
+    let node = xrat_model::Node {
+        protocol: Protocol::Ssh,
+        address: "ssh.example.com".to_string(),
+        port: 2222,
+        username: Some("alice".to_string()),
+        uuid: None,
+        password: Some("secret".to_string()),
+        method: None,
+        network: "tcp".to_string(),
+        tls: None,
+        sni: None,
+        host: None,
+        path: None,
+        name: Some("SSH".to_string()),
+        extensions: None,
+        raw_config: "ssh://alice:secret@ssh.example.com:2222?remarks=SSH#".to_string(),
+    };
+    let config = imported_config(&context, node).await;
+    let launch = RuntimeService::new(&context)
+        .resolve_launch(&config)
+        .await
+        .expect("ssh launch should resolve");
+
+    assert_eq!(launch.binary_path, xrat_engines::openssh::ssh_binary_path());
+    assert!(matches!(launch.config, RuntimeLaunchConfig::OpenSsh(_)));
+    assert_eq!(launch.validator, RuntimeValidator::OpenSsh);
+    assert_eq!(launch.ready_port, context.app_config.runtime.socks.port);
+    assert!(launch.endpoints.socks.is_some());
+    assert!(launch.endpoints.http.is_none());
+}
+
+#[tokio::test]
+async fn ssh_launch_rejects_http_inbound_and_tun() {
+    let mut context = test_context().await;
+    let node = xrat_model::Node {
+        protocol: Protocol::Ssh,
+        address: "ssh.example.com".to_string(),
+        port: 22,
+        username: Some("alice".to_string()),
+        uuid: None,
+        password: None,
+        method: None,
+        network: "tcp".to_string(),
+        tls: None,
+        sni: None,
+        host: None,
+        path: None,
+        name: Some("SSH".to_string()),
+        extensions: None,
+        raw_config: "ssh://alice@ssh.example.com:22?remarks=SSH#".to_string(),
+    };
+    let config = imported_config(&context, node).await;
+    context.app_config.runtime.http.enabled = true;
+    let error = RuntimeService::new(&context)
+        .resolve_launch(&config)
+        .await
+        .err()
+        .expect("http inbound should be rejected for SSH");
+    assert!(
+        error.to_string().contains("only the SOCKS inbound"),
+        "{error}"
+    );
+
+    context.app_config.runtime.http.enabled = false;
+    context.app_config.runtime.tun.enabled = true;
+    let error = RuntimeService::new(&context)
+        .resolve_launch(&config)
+        .await
+        .err()
+        .expect("TUN should be rejected for SSH");
+    assert!(error.to_string().contains("TUN"), "{error}");
+}
+
+#[tokio::test]
 async fn hy2_launch_uses_configured_singbox_runtime() {
     let mut context = test_context().await;
     context.app_config.runtime.engine = "sing-box".to_string();

@@ -9,6 +9,7 @@ pub(super) const ROUTES: &[(&str, &str)] = &[
     ("TCP scanner", "/ui/tools/tcp-scanner"),
     ("Parse configs", "/ui/tools/parse"),
     ("GeoIP lookup", "/ui/tools/geoip"),
+    ("NPVT/NPVS decrypter", "/ui/tools/napsternet"),
     ("Host administration", "/ui/host"),
     ("Settings", "/ui/settings"),
     ("Users", "/ui/users"),

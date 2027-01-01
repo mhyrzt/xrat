@@ -278,6 +278,12 @@ pub fn generate_singbox_probe_config(
         Protocol::Vmess => vmess::build_vmess_outbound(node)?,
         Protocol::Trojan => trojan::build_trojan_outbound(node)?,
         Protocol::Ss | Protocol::Http | Protocol::Socks5 => simple::build_outbound(node)?,
+        Protocol::Ssh => {
+            return Err(
+                "SSH profiles use native OpenSSH and cannot run through the sing-box engine"
+                    .to_string(),
+            );
+        }
     };
 
     Ok(SingboxConfig {
@@ -323,6 +329,12 @@ pub fn generate_singbox_runtime_config_with_dns(
         Protocol::Vmess => vmess::build_vmess_outbound(node)?,
         Protocol::Trojan => trojan::build_trojan_outbound(node)?,
         Protocol::Ss | Protocol::Http | Protocol::Socks5 => simple::build_outbound(node)?,
+        Protocol::Ssh => {
+            return Err(
+                "SSH profiles use native OpenSSH and cannot run through the sing-box engine"
+                    .to_string(),
+            );
+        }
     };
 
     let mut outbounds = vec![

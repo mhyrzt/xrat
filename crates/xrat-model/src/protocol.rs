@@ -11,6 +11,7 @@ pub enum Protocol {
     Http,
     Socks5,
     Hy2,
+    Ssh,
 }
 
 impl Protocol {
@@ -23,6 +24,7 @@ impl Protocol {
             Self::Http => "http",
             Self::Socks5 => "socks5",
             Self::Hy2 => "hy2",
+            Self::Ssh => "ssh",
         }
     }
 }

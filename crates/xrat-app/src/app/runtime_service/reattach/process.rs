@@ -76,6 +76,12 @@ fn process_exec_matches_runtime_engine(context: &AppContext, session_id: i64, pi
         return false;
     };
     let args = process_cmd_args(pid).unwrap_or_default();
+    if cmdline_contains_session_config(&args, context, session_id, "ssh_known_hosts") {
+        return process_exe
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name == "ssh" || name == "ssh.exe");
+    }
 
     let expected = if cmdline_contains_session_config(&args, context, session_id, "singbox.json") {
         &context.runtime_paths.sing_box_path
@@ -106,6 +112,7 @@ fn process_cmdline_matches_session_config(context: &AppContext, pid: i64, sessio
     };
     cmdline_contains_session_config(&args, context, session_id, "json")
         || cmdline_contains_session_config(&args, context, session_id, "singbox.json")
+        || cmdline_contains_session_config(&args, context, session_id, "ssh_known_hosts")
 }
 
 fn cmdline_contains_session_config(

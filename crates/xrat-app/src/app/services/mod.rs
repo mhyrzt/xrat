@@ -9,6 +9,7 @@ pub mod engine_probe;
 pub mod gateway;
 mod lifecycle;
 pub mod machine_service;
+pub(crate) mod napsternet;
 pub mod proxy_pac;
 pub(crate) mod release_notes;
 pub mod releases;

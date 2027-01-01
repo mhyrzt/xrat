@@ -261,6 +261,7 @@ async fn cli_import_of_named_file_remains_usable_after_original_is_removed() {
             url_list: false,
             name: Some("london-vpn".into()),
             headers: Vec::new(),
+            password: None,
         }),
     )
     .await

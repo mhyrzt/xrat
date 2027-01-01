@@ -2,6 +2,7 @@ mod error;
 pub mod happ;
 mod import;
 mod line;
+pub mod napsternet;
 mod normalize;
 mod parse_service;
 pub mod parsing;
@@ -59,6 +60,7 @@ pub fn parse_link(link: &str) -> Result<Option<Node>, ConfigParseError> {
             protocols::parse_http(value)?
         }
         value if value.starts_with("socks5://") => protocols::parse_socks5(value)?,
+        value if value.starts_with("ssh://") => protocols::parse_ssh(value)?,
         value if value.starts_with("hysteria2://") || value.starts_with("hy2://") => {
             protocols::parse_hy2(value)?
         }

@@ -277,7 +277,8 @@ connection, and diagnostic actions retain their existing authorization.
 
 Each workspace page has a direct URL, for example `/ui/configs`, `/ui/subscriptions`,
 `/ui/jobs`, `/ui/logs/xrat`, `/ui/logs/engine`, `/ui/host`, `/ui/settings`, `/ui/users`, and
-`/ui/account`. Tools use `/ui/tools/tcp-scanner`, `/ui/tools/parse`, and `/ui/tools/geoip`.
+`/ui/account`. Tools use `/ui/tools/tcp-scanner`, `/ui/tools/parse`,
+`/ui/tools/geoip`, and `/ui/tools/napsternet`.
 Sidebar navigation updates browser history; refresh, direct links, and Back or
 Forward restore the current page. Unknown routes show a page-not-found message.
 Authentication is still required, and host administration always reopens locked.
@@ -494,7 +495,11 @@ the desktop main area while the footer stays available.
 
 Sidebar navigation separates Workspace, Management, and Tools. Management
 contains Host admin, Settings, and Users, and is visible to administrators.
-TCP scanner, Parse configs, and GeoIP lookup remain direct links under Tools.
+TCP scanner, Parse configs, GeoIP lookup, and NPVT/NPVS decrypter remain direct
+links under Tools. The decrypter accepts `.npvt` / `.npvs` uploads, pasted
+content, or downloadable HTTP(S) links and imports decoded configs immediately.
+The Import dialog also accepts NPVT/NPVS files and an optional one-shot
+password.
 Collapsed navigation preserves separators between groups.
 
 Configs and Subscriptions paginate in the browser: 25 rows by default, with

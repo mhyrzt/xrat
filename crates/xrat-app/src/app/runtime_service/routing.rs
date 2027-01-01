@@ -56,6 +56,11 @@ pub(crate) fn preview(
     Ok(match generate(routing, singbox)? {
         RuntimeLaunchConfig::Singbox(config) => serde_json::to_value(config.route)?,
         RuntimeLaunchConfig::Xray(config) => serde_json::to_value(config.routing)?,
+        RuntimeLaunchConfig::OpenSsh(_) => {
+            return Err(AppError::InvalidArgument(
+                "SSH profiles use native OpenSSH and do not support routing policy preview".into(),
+            ));
+        }
         RuntimeLaunchConfig::RawXray(_) => unreachable!(),
     })
 }

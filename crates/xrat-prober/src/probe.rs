@@ -1,13 +1,14 @@
 use std::path::Path;
 use std::time::Duration;
 
+use xrat_engines::openssh::{OpenSshConfig, OpenSshProbeProcess};
 use xrat_engines::singbox::{
     SingboxProbeError, SingboxProbeProcess, generate_singbox_probe_config,
 };
 use xrat_engines::xray::{
     XrayGenOptions, XrayProcess, XrayProcessError, generate_probe_config_with_options,
 };
-use xrat_model::Node;
+use xrat_model::{Node, Protocol};
 
 use super::FailureKind;
 
@@ -20,6 +21,7 @@ pub enum ProbeEngineKind {
 pub enum ProbeProcess {
     Xray(XrayProcess),
     Singbox(SingboxProbeProcess),
+    OpenSsh(OpenSshProbeProcess),
 }
 
 impl ProbeProcess {
@@ -124,6 +126,25 @@ impl ProbeProcess {
         }
         let gen_options = &options;
         let node = &node;
+        if node.protocol == Protocol::Ssh {
+            let config = OpenSshConfig {
+                host: node.address.clone(),
+                port: node.port,
+                username: node.username.clone(),
+                password: node.password.clone(),
+                bind_host: "127.0.0.1".to_string(),
+                bind_port: local_port,
+            };
+            return OpenSshProbeProcess::spawn(&config, startup_timeout)
+                .await
+                .map(Self::OpenSsh)
+                .map_err(|error| {
+                    (
+                        FailureKind::Process,
+                        format!("Failed to start OpenSSH probe: {error}"),
+                    )
+                });
+        }
         match engine {
             ProbeEngineKind::Xray => {
                 let config = generate_probe_config_with_options(node, local_port, gen_options)
@@ -186,6 +207,7 @@ impl ProbeProcess {
         match self {
             Self::Xray(process) => process.local_port(),
             Self::Singbox(process) => process.local_port(),
+            Self::OpenSsh(process) => process.local_port(),
         }
     }
 
@@ -193,6 +215,7 @@ impl ProbeProcess {
         match self {
             Self::Xray(process) => process.kill(),
             Self::Singbox(process) => process.kill(),
+            Self::OpenSsh(process) => process.kill(),
         }
     }
 }

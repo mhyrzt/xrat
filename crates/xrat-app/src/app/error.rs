@@ -56,6 +56,9 @@ pub enum AppError {
     SingboxRuntime(#[from] SingboxRuntimeError),
 
     #[error(transparent)]
+    OpenSsh(#[from] xrat_engines::openssh::OpenSshError),
+
+    #[error(transparent)]
     SingboxVersion(#[from] xrat_engines::singbox::SingboxVersionError),
 
     #[error("no supported config found in input")]

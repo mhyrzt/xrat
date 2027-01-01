@@ -134,7 +134,7 @@ pub fn AppShell(page: Signal<String>, dark: Signal<bool>) -> Element {
                             "Settings" => rsx! {
                                 pages::SettingsPage {}
                             },
-                            "Tools" | "TCP scanner" | "Parse configs" | "GeoIP lookup" => rsx! {
+                            "Tools" | "TCP scanner" | "Parse configs" | "GeoIP lookup" | "NPVT/NPVS decrypter" => rsx! {
                                 pages::Tools { section: page() }
                             },
                             "XRAT logs" => rsx! {

@@ -15,6 +15,7 @@ pub(in super::super) enum RuntimeLaunchConfig {
     RawXray(xrat_config::XrayDocument),
     Xray(xrat_engines::xray::XrayConfig),
     Singbox(SingboxConfig),
+    OpenSsh(xrat_engines::openssh::OpenSshConfig),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,4 +23,5 @@ pub(in super::super) enum RuntimeValidator {
     Xray,
     V2ray,
     Singbox,
+    OpenSsh,
 }

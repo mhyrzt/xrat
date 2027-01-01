@@ -87,6 +87,7 @@ pub fn node_from_record(config: &ConfigRecord) -> Result<xrat_model::Node, crate
         "http" => Protocol::Http,
         "socks5" => Protocol::Socks5,
         "hy2" => Protocol::Hy2,
+        "ssh" => Protocol::Ssh,
         other => return Err(DbError::UnsupportedProtocol(other.to_string())),
     };
 

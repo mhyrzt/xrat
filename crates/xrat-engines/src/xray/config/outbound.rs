@@ -159,6 +159,10 @@ fn build_outbound_settings(
             "address": node.address,
             "port": node.port
         })),
+        Protocol::Ssh => Err(
+            "SSH profiles use native OpenSSH and cannot run through the Xray/V2Ray engine"
+                .to_string(),
+        ),
     }
 }
 

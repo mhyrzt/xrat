@@ -3,6 +3,7 @@ mod dashboard;
 mod host;
 mod identity;
 mod management;
+mod napsternet;
 pub(crate) mod rows;
 mod runtime;
 pub(crate) mod security;
@@ -55,6 +56,10 @@ pub fn router(state: ServerState) -> Router<ServerState> {
         .route("/overview/runtime", get(runtime::get))
         .route("/logs/engine", get(management::engine_logs))
         .route("/actions", post(management::action))
+        .route(
+            "/tools/napsternet",
+            post(napsternet::import).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
+        )
         .route("/jobs/events", get(stream::events))
         .route("/jobs", get(management::jobs))
         .route("/jobs/{id}/cancel", post(management::cancel))

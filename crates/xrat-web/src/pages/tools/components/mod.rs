@@ -15,6 +15,8 @@ use xrat_web::types::{Action, Job};
 
 mod tool_editor;
 pub(crate) use tool_editor::*;
+mod napsternet;
+pub(crate) use napsternet::NapsternetTool;
 mod input;
 pub(crate) use crate::components::job_status::{JobStatus, JobStatusPresentation};
 pub(crate) use input::*;

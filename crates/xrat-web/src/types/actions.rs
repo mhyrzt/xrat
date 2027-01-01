@@ -11,6 +11,12 @@ pub enum Action {
     Import {
         input: String,
         name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        password: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        filename: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        content_base64: Option<String>,
     },
     Add {
         input: String,

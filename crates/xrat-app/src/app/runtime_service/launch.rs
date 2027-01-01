@@ -83,6 +83,9 @@ impl<'a> RuntimeService<'a> {
         }
 
         let mut node = node_from_record(config)?;
+        if node.protocol == Protocol::Ssh {
+            return self.resolve_openssh_launch(&node, socks, http, shadowsocks, gateway);
+        }
         let engine = resolve_runtime_engine(runtime.engine.as_str(), &node)?;
         if runtime.tun.enabled && runtime.engine == "v2ray" {
             return Err(AppError::InvalidArgument(
@@ -341,6 +344,86 @@ impl<'a> RuntimeService<'a> {
                 }
                 endpoints
             },
+        })
+    }
+
+    fn resolve_openssh_launch(
+        &self,
+        node: &xrat_model::Node,
+        socks: Option<(&str, u16, bool)>,
+        http: Option<(&str, u16)>,
+        shadowsocks: Option<(&str, u16, &str, String, &str)>,
+        gateway: Option<uuid::Uuid>,
+    ) -> crate::app::Result<ResolvedLaunch> {
+        let runtime = &self.context.app_config.runtime;
+        if gateway.is_some() {
+            return Err(AppError::InvalidArgument(
+                "SSH profiles use native OpenSSH and cannot be used for managed gateway launches"
+                    .into(),
+            ));
+        }
+        if runtime.tun.enabled || runtime.tun.kill_switch.is_enabled() {
+            return Err(AppError::InvalidArgument(
+                "SSH profiles use native OpenSSH and do not support XRAT-managed TUN or kill switch"
+                    .into(),
+            ));
+        }
+        if http.is_some() || shadowsocks.is_some() {
+            return Err(AppError::InvalidArgument(
+                "SSH profiles use native OpenSSH and support only the SOCKS inbound; disable [runtime.http] and [runtime.shadowsocks] before connecting".into(),
+            ));
+        }
+        let Some((bind_host, bind_port, udp)) = socks else {
+            return Err(AppError::InvalidArgument(
+                "SSH profiles use native OpenSSH and require [runtime.socks].enabled".into(),
+            ));
+        };
+        if runtime.socks.auth.enabled {
+            return Err(AppError::InvalidArgument(
+                "SSH profiles use native OpenSSH dynamic forwarding, which does not support SOCKS username/password authentication; disable [runtime.socks.auth]".into(),
+            ));
+        }
+        if udp {
+            tracing::warn!(
+                "[runtime.socks].udp is ignored for SSH profiles; OpenSSH dynamic forwarding is TCP-only"
+            );
+        }
+        if runtime.stats.enabled {
+            tracing::warn!(
+                "[runtime.stats] is not available for SSH profiles; XRAT uses the native OpenSSH client"
+            );
+        }
+        let config = xrat_engines::openssh::OpenSshConfig {
+            host: node.address.clone(),
+            port: node.port,
+            username: node.username.clone(),
+            password: node.password.clone(),
+            bind_host: bind_host.to_string(),
+            bind_port,
+        };
+        let ready_host = connect_host_for_bind_host(bind_host);
+        let allowed_endpoints = node
+            .address
+            .parse::<std::net::IpAddr>()
+            .ok()
+            .map(|ip| vec![std::net::SocketAddr::new(ip, node.port)])
+            .unwrap_or_default();
+        Ok(ResolvedLaunch {
+            gateway_installation: None,
+            binary_path: xrat_engines::openssh::ssh_binary_path(),
+            config: RuntimeLaunchConfig::OpenSsh(config),
+            ready_host,
+            ready_port: bind_port,
+            endpoints: RuntimeEndpoints {
+                socks: Some(RuntimeEndpoint {
+                    host: bind_host.to_string(),
+                    port: bind_port,
+                }),
+                http: None,
+                shadowsocks: None,
+            },
+            validator: RuntimeValidator::OpenSsh,
+            allowed_endpoints,
         })
     }
 

@@ -3,7 +3,7 @@
 Import a subscription URL, file, or raw text into the database.
 
 ```bash
-xrat import <input> [--name <name>] [--header 'Name: value']...
+xrat import <input> [--name <name>] [--header 'Name: value']... [--password <password>]
 ```
 
 ## Arguments
@@ -14,10 +14,11 @@ xrat import <input> [--name <name>] [--header 'Name: value']...
 
 ## Options
 
-| Option                  | Description                                    |
-| ----------------------- | ---------------------------------------------- |
-| `-n`, `--name <name>`   | Name for the imported subscription source      |
-| `--header <NAME:VALUE>` | HTTP header for URL subscriptions (repeatable) |
+| Option                  | Description                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `-n`, `--name <name>`   | Name for the imported subscription source                                      |
+| `--header <NAME:VALUE>` | HTTP header for URL subscriptions (repeatable)                                 |
+| `--password <PASSWORD>` | One-shot password for password-protected NPVT/NPVS files (not stored for refresh) |
 
 ## Input Formats
 
@@ -30,6 +31,7 @@ xrat automatically detects the input format:
 | **Local file**          | Path to an existing file on disk                      |
 | **Single share link**   | Single line starting with a supported protocol scheme |
 | **Base64 subscription** | Multi-line or single-line base64-encoded text         |
+| **NapsternetV file**    | `.npvt` / `.npvs` file, raw content, or base64 content |
 | **Plain link list**     | Multiple lines, each a valid share link               |
 
 Complete Xray JSON is imported from a local file or pasted JSON object with an
@@ -88,6 +90,27 @@ Import raw base64 subscription text:
 ```bash
 xrat import "dmxlc3M6Ly91dWlkQGV4YW1wbGUuY29tOjQ0Mw=="
 ```
+
+Import a NapsternetV `.npvt` or `.npvs` file, including password-protected
+files:
+
+```bash
+xrat import ./provider.npvs
+xrat import ./provider.npvt --name "Provider"
+xrat import ./locked.npvs --password 'file-password'
+```
+
+When a URL points to a downloadable `.npvs` / `.npvt` file, `xrat import`
+downloads it first, then detects, decodes, and imports its links:
+
+```bash
+xrat import https://provider.example/provider.npvs --password 'file-password'
+```
+
+Passwords are used only for the current import and are not stored. Subscription
+refreshes of password-protected URL sources therefore require re-importing with
+`--password`. Decoded `ssh://` links are imported as SSH configs and use the
+host's native OpenSSH client rather than an Xray/V2Ray/sing-box engine.
 
 Import a single share link:
 

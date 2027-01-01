@@ -13,8 +13,12 @@ pub fn Tools(section: String) -> Element {
         };
     }
     rsx! {
-        for tool in [section] {
-            ToolEditor { key: "{tool}", section: tool }
+        if section == "NPVT/NPVS decrypter" {
+            NapsternetTool {}
+        } else {
+            for tool in [section] {
+                ToolEditor { key: "{tool}", section: tool }
+            }
         }
     }
 }

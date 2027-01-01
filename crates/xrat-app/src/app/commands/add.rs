@@ -2,10 +2,14 @@ use crate::app::commands::output;
 use crate::app::commands::progress::CliProgress;
 use crate::app::{context::AppContext, import};
 
-pub async fn run(context: &AppContext, input: &str) -> crate::app::Result<()> {
+pub async fn run(
+    context: &AppContext,
+    input: &str,
+    password: Option<&str>,
+) -> crate::app::Result<()> {
     let progress = CliProgress::spinner(true, "adding config");
     let result = async {
-        let (source, node) = import::load_single_node(input)?;
+        let (source, node) = import::load_single_node_with_password(input, password)?;
         let summary = context.db.import_nodes(&source, &[node]).await?;
         crate::app::Result::Ok((source, summary))
     }
