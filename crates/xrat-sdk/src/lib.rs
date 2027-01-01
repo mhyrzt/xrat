@@ -8,7 +8,7 @@
 //! use xrat_sdk::{config::parse_link, engines::xray::generate_runtime_config};
 //!
 //! let node = parse_link(
-//!     "vless://11111111-1111-1111-1111-111111111111@example.com:443#edge"
+//!     "vless://11111111-1111-1111-1111-111111111111@example.com:443?security=tls#edge"
 //! )?.expect("supported link");
 //! let config = generate_runtime_config(&node, 1080, Some(8080))?;
 //! let json = serde_json::to_string_pretty(&config)?;

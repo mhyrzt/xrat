@@ -43,9 +43,10 @@ fn parsed_nodes_round_trip_and_generate_both_engine_configs() {
 
 #[test]
 fn engine_options_are_available_without_internal_crate_imports() {
-    let node = parse_link("vless://11111111-1111-1111-1111-111111111111@example.com:443")
-        .unwrap()
-        .unwrap();
+    let node =
+        parse_link("vless://11111111-1111-1111-1111-111111111111@example.com:443?security=tls")
+            .unwrap()
+            .unwrap();
     let options = xray::XrayGenOptions {
         dns: Some(xray::XrayDnsConfig {
             servers: vec!["1.1.1.1".into()],
