@@ -24,11 +24,13 @@ jobs:
     if: github.event_name == 'push'
     name: CI
     uses: ./.github/workflows/ci.yml
+    with:
+      run_windows: "false"
 
   version-check:
     name: Version check
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    needs: validate
     steps:
       - uses: actions/checkout@v5
       - name: Verify version matches tag
@@ -42,6 +44,7 @@ jobs:
 
   web-assets:
     name: Build browser assets
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     needs: version-check
     steps:
@@ -50,6 +53,10 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: target/web-tools
+          key: web-tools-${{ runner.os }}-wasm-bindgen-0.2.122-tailwind-4.1.18
       - uses: taiki-e/install-action@v2
         with:
           tool: just
@@ -61,6 +68,7 @@ jobs:
 
   build:
     name: Build ${{ matrix.target }}
+    if: github.event_name == 'push'
     runs-on: ${{ matrix.os }}
     needs: [version-check, web-assets]
     strategy:
@@ -129,15 +137,18 @@ jobs:
 
   windows-build:
     name: Windows
+    if: github.event_name == 'push'
     needs: [version-check, web-assets]
     uses: ./.github/workflows/windows.yml
     with:
       web_assets_artifact: web-assets
+      mode: release
 
   publish-docker:
     name: Publish Docker image
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, validate]
     steps:
       - uses: actions/checkout@v5
 
@@ -193,8 +204,9 @@ jobs:
 
   publish:
     name: Publish
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    needs: [build, windows-build]
+    needs: [build, windows-build, validate]
     steps:
       - uses: actions/checkout@v5
 

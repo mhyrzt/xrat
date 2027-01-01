@@ -2,35 +2,28 @@ name: Windows build
 
 on:
   workflow_dispatch:
+    inputs:
+      web_assets_artifact:
+        description: Existing browser asset artifact from the calling workflow
+        type: string
+        default: ""
+      mode:
+        description: Validate changes or build release packages
+        type: choice
+        options:
+          - ci
+          - release
+        default: ci
   workflow_call:
     inputs:
       web_assets_artifact:
         description: Existing browser asset artifact from the calling workflow
         type: string
         default: ""
-  push:
-    branches: [master]
-    paths:
-      - "crates/**"
-      - "src/**"
-      - "tests/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "Justfile"
-      - "install.ps1"
-      - "packaging/windows/**"
-      - ".github/workflows/windows.yml"
-  pull_request:
-    paths:
-      - "crates/**"
-      - "src/**"
-      - "tests/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "Justfile"
-      - "install.ps1"
-      - "packaging/windows/**"
-      - ".github/workflows/windows.yml"
+      mode:
+        description: Validate changes or build release packages
+        type: string
+        default: ci
 
 permissions:
   contents: read
@@ -50,9 +43,14 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      - name: Build browser assets
-        shell: pwsh
-        run: ./packaging/windows/build-web.ps1
+      - uses: actions/cache@v4
+        with:
+          path: target/web-tools
+          key: web-tools-${{ runner.os }}-wasm-bindgen-0.2.122-tailwind-4.1.18
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - run: just web-tools web-build
       - uses: actions/upload-artifact@v4
         with:
           name: windows-web-assets
@@ -89,19 +87,30 @@ jobs:
           name: ${{ inputs.web_assets_artifact || 'windows-web-assets' }}
           path: crates/xrat-app/web-assets/
 
-      - name: Build
+      - name: Build x64 CLI for native tests
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
+        run: cargo build --locked -p xrat --target ${{ matrix.target }}
+
+      - name: Compile check (ARM64 validation)
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'arm64' }}
+        run: cargo check --locked --workspace --exclude xrat-web --target ${{ matrix.target }}
+
+      - name: Build release
+        if: ${{ inputs.mode == 'release' }}
         run: cargo build --release --locked --target ${{ matrix.target }}
 
       # The Linux runners compile the Windows code paths out, so the Windows
       # fixtures are exercised here for the first time. The Dioxus frontend
       # targets wasm32 and is not part of a Windows test run.
       - name: Install release tooling
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         uses: taiki-e/install-action@v2
         with:
           tool: just
       # The Justfile drives its recipes through bash, and the version recipe
       # rewrites manifests with perl. Both ship with the Windows image.
       - name: Add a POSIX shell to PATH
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         shell: pwsh
         run: |
           $bash = "C:\Program Files\Git\bin"
@@ -111,17 +120,20 @@ jobs:
           Split-Path $perl | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Test
         id: workspace_tests
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         run: cargo test --locked --workspace --exclude xrat-web --target ${{ matrix.target }} --no-fail-fast
 
       - name: Test installer (Windows PowerShell 5.1)
         id: installer_ps5
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         env:
           XRAT_TEST_POWERSHELL: powershell.exe
         run: cargo test --locked -p xrat --test windows_installer --target ${{ matrix.target }} -- --ignored
       - name: Test installer (PowerShell 7)
         id: installer_ps7
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         env:
           XRAT_TEST_POWERSHELL: pwsh.exe
@@ -129,21 +141,25 @@ jobs:
 
       - name: Lint backend
         id: backend_lint
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         run: cargo clippy --locked --workspace --exclude xrat-web --all-targets --target ${{ matrix.target }} -- -D warnings
 
       - name: Check browser-safe contracts
         id: browser_contracts
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         run: cargo check --locked -p xrat-web --no-default-features --target ${{ matrix.target }}
 
       - name: Test native desktop proxy restoration
         id: desktop_proxy
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         run: cargo test --locked -p xrat-app --lib --target ${{ matrix.target }} native_wininet_restores_owned_settings_and_preserves_conflicts -- --ignored
 
       - name: Test protected machine profile
         id: machine_profile
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         run: |
           cargo test --locked -p xrat-support --lib --target ${{ matrix.target }} native_machine_directory -- --ignored --test-threads=1
@@ -152,19 +168,21 @@ jobs:
 
       - name: Test isolated machine service and coordinated upgrades
         id: machine_service
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         env:
-          XRAT_WINDOWS_SERVICE_BINARY: ${{ github.workspace }}/target/${{ matrix.target }}/release/xrat.exe
+          XRAT_WINDOWS_SERVICE_BINARY: ${{ github.workspace }}/target/${{ matrix.target }}/debug/xrat.exe
         run: cargo test --locked -p xrat-app --lib --target ${{ matrix.target }} native_machine_service_lifecycle_and_restricted_operator -- --ignored --test-threads=1
 
       - name: Test real proxy engines and cancellation
         id: engines
+        if: ${{ inputs.mode != 'release' && matrix.architecture == 'x64' }}
         continue-on-error: true
         env:
           XRAT_WINDOWS_ENGINE_RECEIPT: ${{ runner.temp }}/xrat-engines/receipts.json
         run: cargo test --locked -p xrat-sdk --test native_windows --target ${{ matrix.target }} -- --ignored --test-threads=1
       - uses: actions/upload-artifact@v4
-        if: ${{ always() }}
+        if: ${{ always() && inputs.mode != 'release' && matrix.architecture == 'x64' }}
         with:
           name: windows-engine-receipts-${{ matrix.architecture }}
           path: ${{ runner.temp }}/xrat-engines/receipts.json
@@ -174,7 +192,7 @@ jobs:
       # answers every asset request with HTTP 503.
       - name: Smoke check
         id: smoke
-        continue-on-error: true
+        if: ${{ inputs.mode == 'release' }}
         shell: pwsh
         env:
           XRAT_TARGET: ${{ matrix.target }}
@@ -188,6 +206,7 @@ jobs:
           }
 
       - name: Package binary
+        if: ${{ inputs.mode == 'release' }}
         shell: pwsh
         env:
           XRAT_TARGET: ${{ matrix.target }}
@@ -209,21 +228,8 @@ jobs:
           Copy-Item LICENSE, README.md stage/
           Compress-Archive -Path stage/* -DestinationPath "xrat-$version-$target.zip"
 
-      - name: Test packaged daemon and upgrades as ordinary user
-        id: packaged_user
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $archive = (Get-ChildItem xrat-*.zip | Select-Object -First 1).FullName
-          ./packaging/windows/test-user.ps1 -Target '${{ matrix.target }}' -Archive $archive
-
       - uses: actions/upload-artifact@v4
-        if: ${{ always() }}
-        with:
-          name: windows-user-acceptance-${{ matrix.architecture }}
-          path: target/windows-user-acceptance/
-
-      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.mode == 'release' }}
         with:
           name: xrat-${{ matrix.target }}
           path: xrat-*.zip

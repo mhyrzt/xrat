@@ -379,8 +379,11 @@ missing UAC linked token as ordinary-user upgrade evidence. Pinned Windows SDK
 engine tests download and verify their own fixtures; run
 `cargo test --locked -p xrat-sdk --test native_windows -- --ignored --test-threads=1`.
 These tests are ignored in ordinary workspace runs because they require external
-tools, network access, or native artifacts. The Windows workflow runs them
-explicitly on each architecture.
+tools, network access, or native artifacts. The Windows validation workflow runs
+the native checks on x64 and compile-checks ARM64 on ordinary pushes and pull
+requests. Release builds package both native architectures and run the release
+smoke check. Run the ordinary-user packaged acceptance script manually on an
+isolated elevated host when changing packaging or upgrade behavior.
 
 Interactive Windows Terminal, desktop-session behavior, UAC, and reboot checks
 must retain explicit pending acceptance until exercised on suitable Windows 11
